@@ -83,8 +83,8 @@ export const navigation: NavModule[] = [
       {
         title: { ar: "الإعدادات", en: "Settings" },
         items: [
-          { href: "/settings", title: { ar: "مفاتيح التشغيل", en: "Runtime switches" }, capability: "settings.view", phase: 3 },
-          { href: "/site", title: { ar: "صفحة الهبوط", en: "Landing site" }, capability: "settings.view", phase: 3 },
+          { href: "/settings", title: { ar: "مفاتيح التشغيل", en: "Runtime switches" }, capability: "settings.view" },
+          { href: "/site", title: { ar: "صفحة الهبوط", en: "Landing site" }, capability: "site.view" },
           { href: "/team", title: { ar: "الفريق", en: "Team" }, capability: "team.manage" },
         ],
       },

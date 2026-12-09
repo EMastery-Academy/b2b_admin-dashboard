@@ -25,14 +25,16 @@ const PAGES: Record<string, ReturnType<typeof lazy>> = {
   stages: lazy(() => import("@/pages/stages")),
   emails: lazy(() => import("@/pages/emails")),
   "emails/:key": lazy(() => import("@/pages/email-editor")),
+  settings: lazy(() => import("@/pages/settings")),
+  site: lazy(() => import("@/pages/site")),
 };
 
 function page(element: ReactNode) {
   return <Suspense fallback={<Loading />}>{element}</Suspense>;
 }
 
-/** Later phases of the plan (settings, site, team). */
-const PLACEHOLDERS = ["settings", "site", "team"];
+/** Later phases of the plan (team). */
+const PLACEHOLDERS = ["team"];
 
 export const ROUTER = createBrowserRouter([
   { path: "/login", element: <LoginPage /> },

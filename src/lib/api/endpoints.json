@@ -265,6 +265,33 @@
     {
       "method": "POST",
       "path": "admin/crm/emails/{template_key}/test"
+    },
+    {
+      "method": "GET",
+      "path": "admin/settings/integrations",
+      "gap": "prod"
+    },
+    {
+      "method": "PUT",
+      "path": "admin/settings/integrations",
+      "gap": "prod"
+    },
+    {
+      "method": "DELETE",
+      "path": "admin/settings/integrations/{key}",
+      "gap": "prod"
+    },
+    {
+      "method": "GET",
+      "path": "admin/crm/site-config"
+    },
+    {
+      "method": "PUT",
+      "path": "admin/crm/site-config"
+    },
+    {
+      "method": "GET",
+      "path": "b2b/site-config"
     }
   ]
 }

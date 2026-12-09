@@ -23,6 +23,8 @@ export type Capability =
   | "messaging.manage"
   | "integrations.view"
   | "integrations.manage"
+  | "site.view"
+  | "site.edit"
   | "settings.view"
   | "settings.edit"
   | "catalog.view"
@@ -52,7 +54,9 @@ const MATRIX: Record<Capability, Record<BackendKind, string[]>> = {
   "messaging.manage": { prod: MKT_W, b2b: ["sales:write", "messaging:write"] },
   "integrations.view": { prod: MKT_R, b2b: ["integrations:read", "sales:read", "marketing:read"] },
   "integrations.manage": { prod: MKT_W, b2b: ["integrations:admin", "sales:write", "marketing:write"] },
-  "settings.view": { prod: ["admin:settings:read", "admin:settings:write"], b2b: ["integrations:read"] },
+  "site.view": { prod: MKT_R, b2b: ["marketing:read", "marketing:write"] },
+  "site.edit": { prod: MKT_W, b2b: ["marketing:write"] },
+  "settings.view": { prod: ["admin:settings:read", "admin:settings:write"], b2b: ["integrations:read", "integrations:admin"] },
   "settings.edit": { prod: ["admin:settings:write"], b2b: ["integrations:admin"] },
   "catalog.view": { prod: MKT_R, b2b: ["catalog:read"] },
   "catalog.edit": { prod: MKT_W, b2b: ["catalog:write"] },
