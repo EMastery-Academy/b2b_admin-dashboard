@@ -5,8 +5,9 @@ import { useSearchParams } from "react-router-dom";
 
 import { Badge, DateRange, Dl } from "@/components/ui/kit";
 import { defaultRange } from "@/lib/dates";
-import { useT } from "@/lib/i18n";
+import { useLang, useT } from "@/lib/i18n";
 import { runStatusBadge } from "@/features/crm/labels";
+import { describeTag, SEGMENTS } from "@/features/crm/tags";
 import type { Range } from "@/lib/api/crm";
 
 /** The page's KSA day range, kept in the URL (`?from=&to=`) so a view can be shared. */
@@ -91,4 +92,46 @@ function scalar(value: unknown): React.ReactNode {
 export function KeyValues({ data }: { data: Record<string, unknown> | null | undefined }) {
   if (!data) return null;
   return <Dl rows={Object.entries(data).map(([k, v]) => [<span key={k} className="b2b-mono">{k}</span>, scalar(v)])} />;
+}
+
+/** Tags as readable chips ("يريد البدء خلال شهر (ساخن)"); the raw code shows on hover. */
+export function TagChips({ tags, max, showGroup = true }: { tags: readonly string[] | null | undefined; max?: number; showGroup?: boolean }) {
+  const lang = useLang();
+  const list = (tags ?? []).filter(Boolean);
+  if (!list.length) return <>—</>;
+  const shown = max ? list.slice(0, max) : list;
+  return (
+    <span className="tg-list">
+      {shown.map((tag) => {
+        const d = describeTag(tag, lang);
+        return (
+          <span key={tag} className="tg" title={`${d.groupLabel} · ${tag}`}>
+            {showGroup && d.group !== "other" ? <span className="tg__group">{d.groupLabel}:</span> : null}
+            {d.label}
+          </span>
+        );
+      })}
+      {max && list.length > max ? <span className="tg" title={list.slice(max).map((t) => describeTag(t, lang).label).join("، ")}>+{list.length - max}</span> : null}
+    </span>
+  );
+}
+
+/** Segment codes (S01 ...) with their name; the team action shows on hover. */
+export function SegmentChips({ codes }: { codes: readonly string[] | null | undefined }) {
+  const lang = useLang();
+  const list = (codes ?? []).filter(Boolean);
+  if (!list.length) return <>—</>;
+  return (
+    <span className="tg-list">
+      {list.map((code) => {
+        const seg = SEGMENTS[code];
+        return (
+          <span key={code} className="tg" title={seg ? seg.action[lang] : code}>
+            <span className="tg__group">{code}</span>
+            {seg ? seg.name[lang] : null}
+          </span>
+        );
+      })}
+    </span>
+  );
 }

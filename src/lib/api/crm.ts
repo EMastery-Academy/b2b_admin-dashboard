@@ -190,6 +190,36 @@ export type Run = {
   company: string | null;
 };
 
+export type LeadFacets = {
+  total: number;
+  counted: number;
+  funnel: Record<string, number>;
+  flags: Record<string, number>;
+  segments: Record<string, number>;
+  tags: Record<string, number>;
+  statuses: Record<string, number>;
+  stages: Record<string, number>;
+};
+
+export type PageCandidate = {
+  bitrix_deal_id: number;
+  title: string | null;
+  company: string | null;
+  contact_name: string | null;
+  email: string | null;
+  stage_id: string | null;
+  stage_name: string | null;
+  amount: number | null;
+  currency: string | null;
+  assignee_id: string | null;
+  assignee_name: string | null;
+  modified_at: string | null;
+  crm_url: string | null;
+  page: { hash: string; url: string; views: number; created_at: string } | null;
+};
+
+export type PageCandidates = { kind: "offer" | "onboarding"; stages: { id: string; name: string }[]; items: PageCandidate[] };
+
 export type CompanyPage = {
   page_hash: string;
   kind: "offer" | "onboarding";
@@ -238,6 +268,7 @@ export const crm = {
   stageCounts: () => apiGet<{ stage: string; count: number }[]>(`${C}/stats/stages`),
 
   leads: (query: Record<string, string | number | undefined>) => apiGet<Page<Lead>>(`${C}/leads`, { query }),
+  leadFacets: () => apiGet<LeadFacets>(`${C}/leads/facets`),
   lead: (leadId: string) => apiGet<LeadDetail>(`${C}/leads/{lead_id}`, { path: { lead_id: leadId } }),
   leadTags: (leadId: string) => apiGet<unknown>(`${C}/leads/{lead_id}/tags`, { path: { lead_id: leadId } }),
   wakeLead: (leadId: string) => apiPost<{ workflow_id: string }>(`${C}/leads/{lead_id}/wake`, { path: { lead_id: leadId } }),
@@ -272,6 +303,7 @@ export const crm = {
   webinar: (body: Json) => apiPost<Json>(`${C}/campaigns/webinar`, { body }),
 
   pages: (limit = 200) => apiGet<CompanyPage[] | Json>(`${C}/pages`, { query: { limit } }),
+  pageCandidates: (kind: "offer" | "onboarding", q?: string) => apiGet<PageCandidates>(`${C}/pages/candidates`, { query: { kind, q } }),
   createPage: (bitrix_deal_id: number, kind: "offer" | "onboarding") => apiPost<Json>(`${C}/pages`, { body: { bitrix_deal_id, kind } }),
   revokePage: (hash: string) => apiPost<Json>(`${C}/pages/{page_hash}/revoke`, { path: { page_hash: hash } }),
 
@@ -308,6 +340,8 @@ export const crmKeys = {
   forms: ["crm", "forms"] as const,
   formSubmissions: ["crm", "form-submissions"] as const,
   pages: ["crm", "pages"] as const,
+  pageCandidates: (kind: string, q: string) => ["crm", "page-candidates", kind, q] as const,
+  leadFacets: ["crm", "lead-facets"] as const,
   marketingStats: (range: Range) => ["crm", "marketing-stats", range] as const,
   contacts: ["crm", "contacts"] as const,
   tags: ["crm", "tags"] as const,
