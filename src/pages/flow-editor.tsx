@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+
+import { useAutomationSwitches } from "@/features/flows/automation-switches";
 import {
   Background,
   Controls,
@@ -122,6 +124,16 @@ function Editor({ detail, builtin, onReload }: { detail?: FlowDetail; builtin?: 
   const initialGraph = detail?.draft ?? builtin!.graph;
 
   const catalog = useQuery({ queryKey: flowKeys.catalog, queryFn: flowsApi.catalog, staleTime: 5 * 60_000 });
+  // An edited copy of a built-in automation: the built-in keeps running until it is switched off.
+  const switches = useAutomationSwitches();
+  const builtins = useQuery({ queryKey: flowKeys.builtin, queryFn: flowsApi.builtin, staleTime: 5 * 60_000, enabled: Boolean(detail?.source_builtin) });
+  const replaces = detail?.source_builtin ?? null;
+  const builtinStillOn = Boolean(replaces && switches.allowed(replaces));
+  const turnBuiltinOff = async () => {
+    if (!replaces) return;
+    await switches.setAutomation(replaces, false, (builtins.data ?? []).map((b) => b.key));
+    toast.success(t(`أُوقفت الأتمتة المدمجة ${replaces}.`, `Built-in ${replaces} is off.`));
+  };
   const initial = useMemo(() => toFlow(initialGraph, detail?.issues ?? [], readOnly), [initialGraph, detail?.issues, readOnly]);
   const [nodes, setNodes, onNodesChange] = useNodesState<Node<StepData>>(initial.nodes);
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>(initial.edges);
@@ -181,10 +193,12 @@ function Editor({ detail, builtin, onReload }: { detail?: FlowDetail; builtin?: 
     },
   });
   const publish = useMutation({
-    mutationFn: async (note: string) => {
+    mutationFn: async ({ note, offBuiltin }: { note: string; offBuiltin: boolean }) => {
       let base = revision;
       if (dirty) base = (await save.mutateAsync()).draft_revision;
-      return flowsApi.publish(flowId, base, note);
+      const out = await flowsApi.publish(flowId, base, note);
+      if (offBuiltin) await turnBuiltinOff();
+      return out;
     },
     onSuccess: (out) => {
       toast.success(t(`نُشر الإصدار ${out.published_version}. التشغيلات الجديدة تستخدمه.`, `Version ${out.published_version} is live for new runs.`));
@@ -293,7 +307,7 @@ function Editor({ detail, builtin, onReload }: { detail?: FlowDetail; builtin?: 
         }
         actions={
           builtin ? (
-            canEdit ? <Button kind="primary" icon="copy" label={t("نسخ كتدفق مخصص", "Clone as custom flow")} onClick={() => setDialog("clone")} /> : null
+            canEdit ? <Button kind="primary" icon="edit" label={t("تعديل الخطوات (نسخة قابلة للتعديل)", "Edit steps (editable copy)")} onClick={() => setDialog("clone")} /> : null
           ) : (
             <>
               <Button icon="play" label={t("محاكاة", "Simulate")} onClick={() => setDialog("simulate")} />
@@ -316,6 +330,17 @@ function Editor({ detail, builtin, onReload }: { detail?: FlowDetail; builtin?: 
         </Alert>
       ) : null}
       <ErrorAlert error={save.error && problem(save.error)?.status !== 409 ? save.error : status.error ?? clone.error} />
+      {replaces && builtinStillOn && detail?.status === "published" ? (
+        <Alert kind="warning" title={t(`الأتمتة المدمجة ${replaces} ما زالت تعمل بجانب هذا التدفق`, `The built-in ${replaces} still runs next to this flow`)}>
+          {t("قد يتلقى العملاء الرسائل من الاثنين.", "Contacts may get messages from both.")}{" "}
+          {switches.editable ? <Button sm label={t("أوقف المدمجة", "Turn the built-in off")} disabled={switches.pending} onClick={() => void turnBuiltinOff()} /> : null}
+        </Alert>
+      ) : replaces ? (
+        <p className="b2b-muted">
+          {t(`نسخة معدّلة من الأتمتة المدمجة ${replaces}.`, `An edited copy of the built-in ${replaces}.`)}{" "}
+          {builtinStillOn ? t("عند النشر يمكنك إيقاف المدمجة.", "When you publish you can turn the built-in off.") : t("المدمجة متوقفة.", "The built-in is off.")}
+        </p>
+      ) : null}
 
       <div className="fl-layout">
         {!readOnly ? (
@@ -390,7 +415,8 @@ function Editor({ detail, builtin, onReload }: { detail?: FlowDetail; builtin?: 
           error={publish.error && problem(publish.error)?.status !== 422 ? publish.error : null}
           rejected={publish.error && problem(publish.error)?.status === 422 ? problem(publish.error)!.message : null}
           onClose={() => setDialog(null)}
-          onPublish={(note) => publish.mutate(note)}
+          replaces={builtinStillOn && switches.editable ? replaces : null}
+          onPublish={(note, offBuiltin) => publish.mutate({ note, offBuiltin })}
         />
       ) : null}
       <ConfirmModal
@@ -481,9 +507,10 @@ function IssueList({ issues, stale, onPick }: { issues: Issue[]; stale: boolean;
   );
 }
 
-function PublishDialog({ errors, dirty, pending, error, rejected, onClose, onPublish }: { errors: number; dirty: boolean; pending: boolean; error: unknown; rejected: string | null; onClose: () => void; onPublish: (note: string) => void }) {
+function PublishDialog({ errors, dirty, pending, error, rejected, replaces, onClose, onPublish }: { errors: number; dirty: boolean; pending: boolean; error: unknown; rejected: string | null; replaces: string | null; onClose: () => void; onPublish: (note: string, offBuiltin: boolean) => void }) {
   const t = useT();
   const [note, setNote] = useState("");
+  const [offBuiltin, setOffBuiltin] = useState(true);
   return (
     <Modal
       open
@@ -492,7 +519,7 @@ function PublishDialog({ errors, dirty, pending, error, rejected, onClose, onPub
       footer={
         <>
           <Button kind="ghost" label={t("إلغاء", "Cancel")} onClick={onClose} />
-          <Button kind="primary" icon="send" label={pending ? t("جارٍ النشر…", "Publishing…") : t("نشر", "Publish")} disabled={pending} onClick={() => onPublish(note)} />
+          <Button kind="primary" icon="send" label={pending ? t("جارٍ النشر…", "Publishing…") : t("نشر", "Publish")} disabled={pending} onClick={() => onPublish(note, Boolean(replaces) && offBuiltin)} />
         </>
       }
     >
@@ -502,6 +529,15 @@ function PublishDialog({ errors, dirty, pending, error, rejected, onClose, onPub
       {rejected ? <Alert kind="danger" title={t("في التدفق مشكلات تمنع النشر.", "The flow has problems that block publishing.")}>{t("المشكلات معروضة على الخطوات.", "The problems are marked on the steps.")}</Alert> : null}
       <ErrorAlert error={error} />
       <Field id="fl-note" label={t("ملاحظة الإصدار (اختياري)", "Version note (optional)")} value={note} maxLength={300} onChange={setNote} />
+      {replaces ? (
+        <label className="tm-check" style={{ marginBlockStart: "var(--space-3)" }}>
+          <input type="checkbox" checked={offBuiltin} onChange={(e) => setOffBuiltin(e.target.checked)} />
+          <span>
+            {t(`أوقف الأتمتة المدمجة ${replaces} بعد النشر`, `Turn the built-in ${replaces} off after publishing`)}
+            <small>{t("حتى لا يتلقى العملاء الرسائل من الاثنين.", "So contacts don't get messages from both.")}</small>
+          </span>
+        </label>
+      ) : null}
     </Modal>
   );
 }

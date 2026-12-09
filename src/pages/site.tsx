@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { Alert, Badge, Button, Card, ErrorAlert, IconButton, Loading, PageHead } from "@/components/ui/kit";
@@ -121,6 +121,7 @@ function SiteForm({ data }: { data: SiteConfigOut }) {
         <ul className="es-errors" role="alert">{errors.map((e) => <li key={e}>{e}</li>)}</ul>
       ) : null}
 
+      <div className="es-layout">
       <fieldset disabled={!canEdit} className="es-fieldset">
         <Card
           title={t("بكسلات التتبع", "Tracking pixels")}
@@ -208,6 +209,82 @@ function SiteForm({ data }: { data: SiteConfigOut }) {
           </ol>
         </Card>
       </fieldset>
+      <LandingPreview config={config} />
+      </div>
     </>
+  );
+}
+
+/**
+ * The landing in a frame, showing the unsaved draft. The page (demo1) runs in preview mode with
+ * `?ma_preview=1`: it takes drafts by postMessage from this origin only, keeps them in memory and
+ * sends no pixels or tracking. Until demo1's main branch has preview mode, the frame shows a
+ * preview deployment (VITE_LANDING_PREVIEW_URL).
+ */
+const PREVIEW_URL = ((import.meta.env.VITE_LANDING_PREVIEW_URL as string | undefined) || "https://site-preview.mastery-b2b-sales.pages.dev").replace(/\/+$/, "");
+const PREVIEW_ORIGIN = new URL(PREVIEW_URL).origin;
+
+function LandingPreview({ config }: { config: SiteConfig }) {
+  const t = useT();
+  const frame = useRef<HTMLIFrameElement>(null);
+  const [device, setDevice] = useState<"desktop" | "mobile">("desktop");
+  const [ready, setReady] = useState(false);
+  const [nonce, setNonce] = useState(0);
+  const body = JSON.stringify({ configured: true, pixels: config.pixels, sections: config.sections, updated_at: null });
+
+  const send = useCallback(() => {
+    frame.current?.contentWindow?.postMessage({ type: "ma-site-config-preview", config: JSON.parse(body) }, PREVIEW_ORIGIN);
+  }, [body]);
+
+  useEffect(() => {
+    const onMessage = (event: MessageEvent) => {
+      if (event.origin !== PREVIEW_ORIGIN || event.source !== frame.current?.contentWindow) return;
+      if ((event.data as { type?: string } | null)?.type === "ma-site-preview-ready") {
+        setReady(true);
+        send();
+      }
+    };
+    window.addEventListener("message", onMessage);
+    return () => window.removeEventListener("message", onMessage);
+  }, [send]);
+
+  // Every edit reaches the frame (debounced so typing an ID doesn't re-render the page per key).
+  useEffect(() => {
+    if (!ready) return;
+    const timer = window.setTimeout(send, 250);
+    return () => window.clearTimeout(timer);
+  }, [ready, send]);
+
+  return (
+    <aside className="es-preview st-preview" aria-label={t("معاينة صفحة الهبوط", "Landing preview")}>
+      <div className="st-preview__bar">
+        <strong>{t("معاينة مباشرة", "Live preview")}</strong>
+        <span className="b2b-muted">{ready ? t("تعرض تعديلاتك قبل الحفظ", "Shows your edits before saving") : t("جارٍ التحميل…", "Loading…")}</span>
+        <span className="st-preview__tools">
+          <Seg
+            value={device}
+            onChange={setDevice}
+            label={t("الجهاز", "Device")}
+            options={[{ value: "desktop", label: t("حاسوب", "Desktop") }, { value: "mobile", label: t("جوال", "Mobile") }]}
+          />
+          <IconButton icon="refresh" label={t("إعادة تحميل", "Reload")} onClick={() => { setReady(false); setNonce((n) => n + 1); }} />
+          <a className="ma-btn ma-btn--ghost ma-btn--sm" href={PREVIEW_URL} target="_blank" rel="noreferrer">{t("فتح", "Open")}</a>
+        </span>
+      </div>
+      <div className="st-preview__stage" data-device={device}>
+        <iframe
+          key={nonce}
+          ref={frame}
+          title={t("معاينة صفحة الهبوط", "Landing preview")}
+          src={`${PREVIEW_URL}/?ma_preview=1`}
+          sandbox="allow-scripts allow-same-origin"
+          referrerPolicy="no-referrer"
+          onLoad={() => window.setTimeout(send, 50)}
+        />
+      </div>
+      <p className="b2b-muted st-preview__note">
+        {t("الأقسام تُطبّق في المعاينة فورًا. البكسلات لا تُحمّل في المعاينة.", "Sections apply in the preview at once. Pixels never load in the preview.")}
+      </p>
+    </aside>
   );
 }

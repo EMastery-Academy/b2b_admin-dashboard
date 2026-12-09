@@ -4,6 +4,8 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 
 import { Alert, Badge, Button, Card, ErrorAlert, Field, Loading, PageHead } from "@/components/ui/kit";
 import { Modal } from "@/components/ui/modal";
+import { ConfirmModal } from "@/components/ui/confirm-modal";
+import { useAutomationSwitches } from "@/features/flows/automation-switches";
 import { crm, crmKeys } from "@/lib/api/crm";
 import { flowKeys, flowsApi } from "@/lib/api/flows";
 import { useCan } from "@/lib/auth/store";
@@ -147,6 +149,174 @@ function NewFlowDialog({ onClose, onCreated }: { onClose: () => void; onCreated:
   );
 }
 
+type AutoState = "running" | "waiting" | "off";
+
+const AUTO_BADGE = {
+  running: { label: { ar: "تعمل", en: "Running" }, tone: "success" },
+  waiting: { label: { ar: "مفعّلة، بانتظار التشغيل العام", en: "On, waiting for the master switch" }, tone: "warning" },
+  off: { label: { ar: "متوقفة", en: "Off" }, tone: "neutral" },
+} as const;
+
+function Automations({ data: a }: { data: AutomationsOut }) {
+  const t = useT();
+  const lang = useLang();
+  const navigate = useNavigate();
+  const canEditFlows = useCan("flows.edit");
+  const sw = useAutomationSwitches();
+  const flows = useQuery({ queryKey: flowKeys.list(false), queryFn: () => flowsApi.list(false) });
+  const [confirm, setConfirm] = useState<{ key: string; on: boolean } | "master-on" | "master-off" | null>(null);
+  const allKeys = a.automations.map((x) => x.key);
+  const copyOf = (key: string) => (flows.data ?? []).find((f) => f.source_builtin === key && f.status !== "archived");
+
+  const edit = useMutation({
+    mutationFn: async (auto: Automation) => {
+      const existing = copyOf(auto.key);
+      if (existing) return existing.flow_id;
+      return (await flowsApi.create({ name: `${auto.title} (${t("نسخة قابلة للتعديل", "editable copy")})`, from_builtin: auto.key })).flow_id;
+    },
+    onSuccess: (flowId) => navigate(`/flows/${flowId}`),
+  });
+
+  const stateOf = (key: string): AutoState => {
+    const row = a.automations.find((x) => x.key === key);
+    if (row?.running) return "running";
+    return sw.allowed(key) ? "waiting" : "off";
+  };
+  const masterOn = a.enabled;
+  const masterReason =
+    sw.crmEnabled === false
+      ? t("CRM_ENABLED متوقف على هذا الخادم: لا تبدأ أي رحلة قبل التحويل. المفاتيح هنا تُحفظ وتعمل عند تشغيله.", "CRM_ENABLED is off on this backend: no journey starts before the cutover. Switches here are saved and apply once it is on.")
+      : sw.masterEnabled === false
+        ? t("المفتاح العام للأتمتة متوقف.", "The automations master switch is off.")
+        : null;
+
+  return (
+    <>
+      <div className="fl-master">
+        <div>
+          <strong>{t("الحالة العامة", "Master switch")}</strong>{" "}
+          <Badge def={masterOn ? { label: { ar: "تعمل", en: "On" }, tone: "success" } : { label: { ar: "متوقفة", en: "Off" }, tone: "warning" }} />
+          <span className="b2b-muted">{" · "}{t("رسائل التسويق", "Marketing emails")}: <span className="b2b-mono">{a.marketing_emails}</span></span>
+          {a.time_scale !== 1 ? <span className="b2b-muted"> · {t("مقياس الوقت", "Time scale")}: <span className="b2b-mono">{a.time_scale}</span></span> : null}
+        </div>
+        {sw.editable && sw.masterEnabled !== null ? (
+          <Toggle
+            checked={Boolean(sw.masterEnabled)}
+            label={t("تشغيل كل الأتمتة", "Automations on")}
+            disabled={sw.pending}
+            onChange={(on) => setConfirm(on ? "master-on" : "master-off")}
+          />
+        ) : null}
+      </div>
+      {masterReason ? <Alert kind="info" title={masterReason} /> : null}
+      {!sw.editable && sw.readOnlyReason === "store_off" ? (
+        <p className="b2b-muted">{t("المفاتيح للقراءة فقط: هذا الخادم يأخذ الإعدادات من البيئة.", "Switches are read-only: this backend takes settings from its environment.")}</p>
+      ) : null}
+      <ErrorAlert error={sw.error ?? edit.error} />
+
+      <div className="b2b-grid b2b-grid--2">
+        {a.automations.map((auto) => {
+          const state = stateOf(auto.key);
+          const copy = copyOf(auto.key);
+          return (
+            <section key={auto.key} className="ma-panel fl-auto" style={{ boxShadow: "none" }}>
+              <div className="ma-panel__head">
+                <h3 className="ma-panel__title" style={{ fontSize: 15 }}>
+                  <Link to={`/flows/builtin/${auto.key}`}>{auto.title}</Link> <span className="b2b-mono b2b-muted">{auto.key}</span>
+                </h3>
+                <div className="fl-auto__status">
+                  <Badge def={AUTO_BADGE[state]} />
+                  {sw.editable ? (
+                    <Toggle
+                      checked={sw.allowed(auto.key)}
+                      label={t(`تشغيل ${auto.title}`, `Turn ${auto.title} on`)}
+                      disabled={sw.pending}
+                      onChange={(on) => setConfirm({ key: auto.key, on })}
+                    />
+                  ) : null}
+                </div>
+              </div>
+              <div className="fl-auto__actions">
+                <Button sm kind="soft" icon="layers" label={t("عرض كتدفق", "View as a flow")} onClick={() => navigate(`/flows/builtin/${auto.key}`)} />
+                {canEditFlows ? (
+                  <Button
+                    sm
+                    kind="soft"
+                    icon="edit"
+                    label={copy ? t("فتح النسخة المعدّلة", "Open the edited copy") : t("تعديل الخطوات", "Edit steps")}
+                    disabled={edit.isPending}
+                    onClick={() => edit.mutate(auto)}
+                  />
+                ) : null}
+              </div>
+              {copy ? (
+                <p className="b2b-muted fl-auto__copy">
+                  {t("نسخة مخصصة", "Custom copy")}: <Link to={`/flows/${copy.flow_id}`}>{copy.name}</Link> · <Badge def={STATUS_BADGE[copy.status]} />
+                  {copy.status === "published" && sw.allowed(auto.key) ? <span style={{ color: "var(--warning)" }}> · {t("المدمجة ما زالت مفعّلة: أوقفها حتى لا تصل الرسائل مرتين", "the built-in is still on: turn it off so contacts don't get both")}</span> : null}
+                </p>
+              ) : null}
+              <ol className="b2b-timeline">
+                {auto.rows.map((r, i) => (
+                  <li key={`${r.key}:${r.branch ?? ""}:${i}`} className="b2b-timeline__item" data-status={r.copy_ready === false ? "pending" : "succeeded"}>
+                    <bdi className="ma-num">+{r.offset_hours}{t("س", "h")}</bdi>{" "}
+                    <strong>{CHANNEL_LABELS[r.action]?.[lang] ?? r.action}</strong>{" "}
+                    {r.message ? <span className="b2b-mono">{r.message}</span> : null}
+                    {r.branch ? <span className="b2b-muted"> · {t("فرع", "branch")} {r.branch}</span> : null}
+                    {r.copy_ready === false ? (
+                      <span style={{ color: "var(--warning)" }}>
+                        {" · "}<Link to={`/emails/${r.message}`} style={{ color: "inherit" }}>{t("النص غير جاهز", "copy not ready")}</Link>
+                      </span>
+                    ) : null}
+                  </li>
+                ))}
+              </ol>
+              <p className="b2b-muted" style={{ marginBlockEnd: 0 }}>
+                {t("تتوقف عند", "Stops on")}: {auto.stop_tags.join(", ") || "—"}
+                {auto.stop_intent ? ` · ${t("اهتمام", "intent")} ≥ ${auto.stop_intent}` : ""}
+                {auto.then ? ` · ${t("ثم", "then")} ${auto.then}` : ""}
+              </p>
+            </section>
+          );
+        })}
+      </div>
+
+      <ConfirmModal
+        open={confirm !== null}
+        onOpenChange={(open) => !open && setConfirm(null)}
+        tone={confirm === "master-off" || (typeof confirm === "object" && confirm && !confirm.on) ? "danger" : undefined}
+        title={
+          confirm === "master-on" ? t("تشغيل كل الأتمتة؟", "Turn all automations on?")
+            : confirm === "master-off" ? t("إيقاف كل الأتمتة؟", "Turn all automations off?")
+              : confirm && typeof confirm === "object" ? (confirm.on ? t(`تشغيل ${confirm.key}؟`, `Turn ${confirm.key} on?`) : t(`إيقاف ${confirm.key}؟`, `Turn ${confirm.key} off?`))
+                : ""
+        }
+        message={
+          confirm === "master-off" || (typeof confirm === "object" && confirm && !confirm.on)
+            ? t("لا تبدأ تشغيلات جديدة، والتشغيلات الجارية تتوقف عند خطوتها التالية.", "No new runs start, and running ones stop at their next step.")
+            : t("تبدأ التشغيلات للعملاء المطابقين من الآن (إذا كان CRM_ENABLED يعمل). الرسائل التي نصها غير جاهز تُتخطى.", "Runs start for matching contacts from now on (when CRM_ENABLED is on). Emails without ready copy are skipped.")
+        }
+        confirmLabel={confirm === "master-off" || (typeof confirm === "object" && confirm && !confirm.on) ? t("إيقاف", "Turn off") : t("تشغيل", "Turn on")}
+        loading={sw.pending}
+        onConfirm={async () => {
+          if (!confirm) return;
+          if (confirm === "master-on" || confirm === "master-off") await sw.setMaster(confirm === "master-on");
+          else await sw.setAutomation(confirm.key, confirm.on, allKeys);
+          setConfirm(null);
+        }}
+      />
+    </>
+  );
+}
+
+function Toggle({ checked, label, disabled, onChange }: { checked: boolean; label: string; disabled?: boolean; onChange: (on: boolean) => void }) {
+  return (
+    <label className="fl-toggle" title={label}>
+      <input type="checkbox" role="switch" aria-label={label} checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
+      <span aria-hidden="true" />
+    </label>
+  );
+}
+
 function BuiltIn() {
   const t = useT();
   const lang = useLang();
@@ -159,44 +329,7 @@ function BuiltIn() {
     <>
       <Card title={t("الأتمتة التسويقية", "Marketing automations")}>
         {autos.isLoading ? <Loading /> : <ErrorAlert error={autos.error} />}
-        {a ? (
-          <>
-            <p className="b2b-muted">
-              {t("الحالة العامة", "Master switch")}: <Badge def={a.enabled ? { label: { ar: "تعمل", en: "On" }, tone: "success" } : { label: { ar: "متوقفة", en: "Off" }, tone: "warning" }} />
-              {" · "}{t("رسائل التسويق", "Marketing emails")}: <span className="b2b-mono">{a.marketing_emails}</span>
-              {a.time_scale !== 1 ? <> · {t("مقياس الوقت", "Time scale")}: <span className="b2b-mono">{a.time_scale}</span></> : null}
-            </p>
-            <div className="b2b-grid b2b-grid--2">
-              {a.automations.map((auto) => (
-                <section key={auto.key} className="ma-panel" style={{ boxShadow: "none" }}>
-                  <div className="ma-panel__head">
-                    <h3 className="ma-panel__title" style={{ fontSize: 15 }}>{auto.title} <span className="b2b-mono b2b-muted">{auto.key}</span></h3>
-                    <Badge def={auto.running ? { label: { ar: "تعمل", en: "Running" }, tone: "success" } : { label: { ar: "متوقفة", en: "Off" }, tone: "neutral" }} />
-                  </div>
-                  <p style={{ marginBlock: "0 var(--space-2)" }}>
-                    <Link to={`/flows/builtin/${auto.key}`}>{t("عرض كتدفق ونسخه", "View as a flow / clone")}</Link>
-                  </p>
-                  <ol className="b2b-timeline">
-                    {auto.rows.map((r, i) => (
-                      <li key={`${r.key}:${r.branch ?? ""}:${i}`} className="b2b-timeline__item" data-status={r.copy_ready === false ? "pending" : "succeeded"}>
-                        <bdi className="ma-num">+{r.offset_hours}{t("س", "h")}</bdi>{" "}
-                        <strong>{CHANNEL_LABELS[r.action]?.[lang] ?? r.action}</strong>{" "}
-                        {r.message ? <span className="b2b-mono">{r.message}</span> : null}
-                        {r.branch ? <span className="b2b-muted"> · {t("فرع", "branch")} {r.branch}</span> : null}
-                        {r.copy_ready === false ? <span style={{ color: "var(--warning)" }}> · {t("النص غير جاهز", "copy not ready")}</span> : null}
-                      </li>
-                    ))}
-                  </ol>
-                  <p className="b2b-muted" style={{ marginBlockEnd: 0 }}>
-                    {t("تتوقف عند", "Stops on")}: {auto.stop_tags.join(", ") || "—"}
-                    {auto.stop_intent ? ` · ${t("اهتمام", "intent")} ≥ ${auto.stop_intent}` : ""}
-                    {auto.then ? ` · ${t("ثم", "then")} ${auto.then}` : ""}
-                  </p>
-                </section>
-              ))}
-            </div>
-          </>
-        ) : null}
+        {a ? <Automations data={a} /> : null}
       </Card>
 
       <Card title={t("مصفوفة رحلة أكاديمية المبيعات", "Sales Academy journey matrix")} className="b2b-section" flush>

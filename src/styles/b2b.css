@@ -172,3 +172,28 @@
 .tm-secret { display: flex; gap: var(--space-2); align-items: center; margin-block-start: var(--space-3); }
 .tm-secret code { flex: 1; overflow-wrap: anywhere; padding: var(--space-2) var(--space-3); border-radius: 8px; background: var(--surface-2, var(--line)); font-size: 12.5px; }
 .tm-detail { max-width: 420px; overflow-wrap: anywhere; color: var(--text-muted); font-size: 12.5px; }
+
+/* Built-in automations: switches */
+.fl-master { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center; justify-content: space-between; margin-block-end: var(--space-3); }
+.fl-auto__status { display: flex; gap: var(--space-2); align-items: center; }
+.fl-auto__actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-block: 0 var(--space-2); }
+.fl-auto__copy { margin-block: 0 var(--space-2); font-size: 13px; }
+.fl-toggle { position: relative; display: inline-flex; width: 40px; height: 22px; flex: none; cursor: pointer; }
+.fl-toggle input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: inherit; }
+.fl-toggle span { position: absolute; inset: 0; border-radius: 999px; background: var(--line); transition: background .15s; }
+.fl-toggle span::after { content: ""; position: absolute; top: 3px; inset-inline-start: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.25); transition: inset-inline-start .15s; }
+.fl-toggle input:checked + span { background: var(--green, #2e9e6a); }
+.fl-toggle input:checked + span::after { inset-inline-start: 21px; }
+.fl-toggle input:focus-visible + span { outline: 2px solid var(--purple); outline-offset: 2px; }
+.fl-toggle input:disabled + span { opacity: .5; }
+.fl-toggle:has(input:disabled) { cursor: not-allowed; }
+
+/* Landing site: live preview */
+.st-preview { display: grid; gap: var(--space-2); }
+.st-preview__bar { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
+.st-preview__tools { display: flex; gap: var(--space-2); align-items: center; margin-inline-start: auto; }
+.st-preview__stage { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--surface, #fff); display: flex; justify-content: center; }
+.st-preview__stage iframe { display: block; border: 0; width: 100%; height: min(78vh, 900px); background: #fff; }
+.st-preview__stage[data-device="mobile"] { background: var(--line); padding-block: var(--space-3); }
+.st-preview__stage[data-device="mobile"] iframe { width: 390px; max-width: 100%; border-radius: 18px; }
+.st-preview__note { margin: 0; font-size: 12.5px; }
