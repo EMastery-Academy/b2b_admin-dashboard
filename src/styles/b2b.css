@@ -118,3 +118,40 @@
 
 /* Segmented controls (Seg): the pressed option reads as selected in both themes. */
 .ma-board-toggle .ma-btn[aria-pressed="true"] { background: var(--text); color: var(--surface); }
+
+/* ------------------------------------------------------------------ flow builder (phase 4) */
+.fl-layout { display: grid; grid-template-columns: 180px minmax(0, 1fr) 320px; gap: var(--space-3); align-items: stretch; margin-block-end: var(--space-4); }
+.fl-layout:has(> .fl-canvas:first-child) { grid-template-columns: minmax(0, 1fr) 320px; }
+@media (max-width: 1100px) { .fl-layout, .fl-layout:has(> .fl-canvas:first-child) { grid-template-columns: 1fr; } }
+.fl-canvas { height: 640px; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--surface); overflow: hidden; }
+.fl-canvas .react-flow { --xy-background-color: var(--surface); --xy-edge-stroke: var(--text-muted); --xy-edge-stroke-selected: var(--purple); --xy-controls-button-background-color: var(--surface); --xy-controls-button-color: var(--text); --xy-controls-button-border-color: var(--line); --xy-minimap-background-color: var(--surface-alt); --xy-edge-label-background-color: var(--surface); --xy-edge-label-color: var(--text); }
+.fl-palette, .fl-side { border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--surface); padding: var(--space-3); }
+.fl-side { max-height: 640px; overflow: auto; }
+.fl-palette h3, .fl-side__title, .fl-inspector__head h3 { font-size: 14px; margin: 0 0 var(--space-2); }
+.fl-palette p { font-size: 12px; margin: 0 0 var(--space-2); }
+.fl-palette__item { display: block; width: 100%; text-align: start; margin-block-end: 6px; padding: 8px 10px; border: 1px solid var(--line); border-inline-start: 4px solid var(--fl-accent); border-radius: var(--radius-control); background: var(--surface); color: var(--text); font: inherit; font-size: 13px; cursor: pointer; }
+.fl-palette__item:hover { background: var(--surface-alt); }
+.fl-palette__item:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.fl-node { position: relative; width: 220px; padding: 10px 12px 18px; border: 1px solid var(--line); border-block-start: 4px solid var(--fl-accent); border-radius: var(--radius-soft); background: var(--surface); color: var(--text); font-size: 12px; box-shadow: 0 1px 2px rgba(0,0,0,0.06); }
+.fl-node[data-selected] { outline: 2px solid var(--purple); outline-offset: 1px; }
+.fl-node[data-error] { border-color: var(--danger); }
+.fl-node[data-trace] { box-shadow: 0 0 0 3px color-mix(in srgb, var(--teal) 55%, transparent); }
+.fl-node__head { display: flex; align-items: center; gap: 6px; margin-block-end: 4px; }
+.fl-node__kind { font-weight: 600; font-size: 13px; flex: 1; }
+.fl-node__summary { color: var(--text-muted); line-height: 1.4; word-break: break-word; }
+.fl-node__flag { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--warning); color: var(--ink, #17161b); font-size: 11px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; }
+.fl-node__flag--error { background: var(--danger); }
+.fl-node__trace { font-size: 11px; padding: 1px 6px; border-radius: 9px; background: color-mix(in srgb, var(--teal) 30%, transparent); }
+.fl-node__exits { position: absolute; inset-inline: 0; bottom: 2px; height: 14px; pointer-events: none; }
+.fl-node__exit { position: absolute; transform: translateX(-50%); font-size: 10px; color: var(--text-muted); white-space: nowrap; }
+.fl-handle { width: 10px; height: 10px; background: var(--surface); border: 2px solid var(--text-muted); }
+.fl-handle:hover { border-color: var(--purple); }
+.fl-inspector__head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-2); margin-block-end: var(--space-2); }
+.fl-fieldset { border: 0; padding: 0; margin: 0 0 var(--space-3); min-width: 0; }
+.fl-fieldset .ma-field { margin-block-end: var(--space-3); }
+.fl-row { display: flex; gap: var(--space-2); align-items: end; flex-wrap: wrap; }
+.fl-row > .ma-field { flex: 1 1 120px; }
+.fl-issues { list-style: none; padding: 0; margin: 0 0 var(--space-3); font-size: 13px; }
+.fl-issues li { padding: 6px 8px; margin-block-end: 4px; border-radius: var(--radius-tag); border-inline-start: 3px solid var(--danger); background: color-mix(in srgb, var(--danger) 10%, transparent); }
+.fl-issues li[data-level="warning"] { border-inline-start-color: var(--warning); background: color-mix(in srgb, var(--warning) 14%, transparent); }
+.fl-link { border: 0; background: none; padding: 0; color: var(--purple); cursor: pointer; font: inherit; text-decoration: underline; }

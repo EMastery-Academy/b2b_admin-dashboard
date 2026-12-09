@@ -292,6 +292,58 @@
     {
       "method": "GET",
       "path": "b2b/site-config"
+    },
+    {
+      "method": "GET",
+      "path": "admin/crm/flows"
+    },
+    {
+      "method": "POST",
+      "path": "admin/crm/flows"
+    },
+    {
+      "method": "GET",
+      "path": "admin/crm/flows/catalog"
+    },
+    {
+      "method": "GET",
+      "path": "admin/crm/flows/builtin"
+    },
+    {
+      "method": "GET",
+      "path": "admin/crm/flows/{flow_id}"
+    },
+    {
+      "method": "PUT",
+      "path": "admin/crm/flows/{flow_id}/draft"
+    },
+    {
+      "method": "POST",
+      "path": "admin/crm/flows/{flow_id}/publish"
+    },
+    {
+      "method": "POST",
+      "path": "admin/crm/flows/{flow_id}/status"
+    },
+    {
+      "method": "GET",
+      "path": "admin/crm/flows/{flow_id}/versions"
+    },
+    {
+      "method": "GET",
+      "path": "admin/crm/flows/{flow_id}/versions/{version}"
+    },
+    {
+      "method": "POST",
+      "path": "admin/crm/flows/{flow_id}/restore/{version}"
+    },
+    {
+      "method": "POST",
+      "path": "admin/crm/flows/{flow_id}/simulate"
+    },
+    {
+      "method": "GET",
+      "path": "admin/crm/flows/{flow_id}/runs"
     }
   ]
 }

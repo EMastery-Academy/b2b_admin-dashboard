@@ -1,9 +1,17 @@
-import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { useMutation, useQuery } from "@tanstack/react-query";
 
-import { Alert, Badge, Card, ErrorAlert, Loading, PageHead } from "@/components/ui/kit";
+import { Alert, Badge, Button, Card, ErrorAlert, Field, Loading, PageHead } from "@/components/ui/kit";
+import { Modal } from "@/components/ui/modal";
 import { crm, crmKeys } from "@/lib/api/crm";
+import { flowKeys, flowsApi } from "@/lib/api/flows";
+import { useCan } from "@/lib/auth/store";
+import { formatDateTime } from "@/lib/format";
 import { useLang, useT } from "@/lib/i18n";
+import { Seg } from "@/features/crm/ui";
 import { CHANNEL_LABELS } from "@/features/crm/labels";
+import { STATUS_BADGE } from "@/features/flows/model";
 
 type AutoRow = { key: string; offset_hours: number; action: string; message: string | null; branch: string | null; copy_ready: boolean | null; variants_ready: string[] };
 type Automation = { key: string; title: string; running: boolean; stop_tags: string[]; stop_intent: number | null; then: string | null; rows: AutoRow[] };
@@ -20,11 +28,126 @@ function offsetLabel(minutes: number, t: (ar: string, en?: string) => string): s
   return `${sign}${m}${t("د", "m")}`;
 }
 
-/**
- * Phase 1: the built-in journeys read-only (matrix + 9 marketing automations) with switches and copy
- * readiness. The visual builder (custom flows) lands in phase 4.
- */
+/** Custom flows (visual builder) and the built-in journeys (read-only, clonable). */
 export default function FlowsPage() {
+  const t = useT();
+  const [tab, setTab] = useState<"custom" | "builtin">("custom");
+  return (
+    <>
+      <PageHead
+        title={t("الأتمتة", "Automations")}
+        sub={t("تدفقات مخصصة تبنيها هنا، والرحلات المدمجة كما تعمل الآن.", "Custom flows you build here, and the built-in journeys as they run now.")}
+      />
+      <div className="b2b-toolbar">
+        <Seg
+          label={t("العرض", "View")}
+          value={tab}
+          onChange={setTab}
+          options={[
+            { value: "custom", label: t("تدفقات مخصصة", "Custom flows") },
+            { value: "builtin", label: t("الرحلات المدمجة", "Built-in journeys") },
+          ]}
+        />
+      </div>
+      {tab === "custom" ? <CustomFlows /> : <BuiltIn />}
+    </>
+  );
+}
+
+function CustomFlows() {
+  const t = useT();
+  const navigate = useNavigate();
+  const canEdit = useCan("flows.edit");
+  const [archived, setArchived] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const list = useQuery({ queryKey: flowKeys.list(archived), queryFn: () => flowsApi.list(archived) });
+  return (
+    <Card
+      title={t("تدفقات مخصصة", "Custom flows")}
+      flush
+      actions={
+        <>
+          <Button sm kind="ghost" label={archived ? t("إخفاء المؤرشف", "Hide archived") : t("عرض المؤرشف", "Show archived")} onClick={() => setArchived(!archived)} />
+          {canEdit ? <Button sm kind="primary" icon="plus" label={t("تدفق جديد", "New flow")} onClick={() => setCreating(true)} /> : null}
+        </>
+      }
+    >
+      {list.isLoading ? <Loading /> : <ErrorAlert error={list.error} />}
+      {list.data && !list.data.length ? (
+        <p className="b2b-muted" style={{ padding: "var(--space-4)" }}>
+          {t("لا تدفقات بعد. ابدأ من الصفر أو انسخ رحلة مدمجة.", "No flows yet. Start blank or clone a built-in journey.")}
+        </p>
+      ) : null}
+      {list.data?.length ? (
+        <table className="ma-table">
+          <thead>
+            <tr>
+              <th>{t("الاسم", "Name")}</th>
+              <th>{t("الحالة", "Status")}</th>
+              <th>{t("الإصدار", "Version")}</th>
+              <th>{t("تشغيلات جارية", "Active runs")}</th>
+              <th>{t("كل التشغيلات", "All runs")}</th>
+              <th>{t("آخر تعديل", "Edited")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {list.data.map((f) => (
+              <tr key={f.flow_id}>
+                <td>
+                  <Link to={`/flows/${f.flow_id}`}>{f.name}</Link>
+                  {f.source_builtin ? <div className="b2b-muted">{t("منسوخ من", "cloned from")} <span className="b2b-mono">{f.source_builtin}</span></div> : null}
+                </td>
+                <td><Badge def={STATUS_BADGE[f.status]} /></td>
+                <td className="ma-num">{f.published_version ?? "—"}</td>
+                <td className="ma-num">{f.runs_active}</td>
+                <td className="ma-num">{f.runs_total}</td>
+                <td>{formatDateTime(f.updated_at)}{f.updated_by ? <div className="b2b-muted">{f.updated_by}</div> : null}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : null}
+      {creating ? <NewFlowDialog onClose={() => setCreating(false)} onCreated={(id) => navigate(`/flows/${id}`)} /> : null}
+    </Card>
+  );
+}
+
+function NewFlowDialog({ onClose, onCreated }: { onClose: () => void; onCreated: (flowId: string) => void }) {
+  const t = useT();
+  const [name, setName] = useState("");
+  const [from, setFrom] = useState("");
+  const builtin = useQuery({ queryKey: flowKeys.builtin, queryFn: flowsApi.builtin, staleTime: 5 * 60_000 });
+  const create = useMutation({
+    mutationFn: () => flowsApi.create({ name: name.trim(), from_builtin: from || null }),
+    onSuccess: (out) => onCreated(out.flow_id),
+  });
+  return (
+    <Modal
+      open
+      onOpenChange={(o) => !o && onClose()}
+      title={t("تدفق جديد", "New flow")}
+      footer={
+        <>
+          <Button kind="ghost" label={t("إلغاء", "Cancel")} onClick={onClose} />
+          <Button kind="primary" label={create.isPending ? t("جارٍ…", "Working…") : t("إنشاء", "Create")} disabled={!name.trim() || create.isPending} onClick={() => create.mutate()} />
+        </>
+      }
+    >
+      <ErrorAlert error={create.error} />
+      <Field id="nf-name" label={t("الاسم", "Name")} value={name} maxLength={120} required onChange={setName} />
+      <Field
+        id="nf-from"
+        label={t("ابدأ من", "Start from")}
+        value={from}
+        options={[["", t("تدفق فارغ", "A blank flow")], ...(builtin.data ?? []).map((b): [string, string] => [b.key, `${b.title} (${b.key})`])]}
+        onChange={setFrom}
+      />
+      <p className="b2b-muted">{t("يبدأ كمسودة. لا شيء يعمل قبل النشر.", "It starts as a draft. Nothing runs until you publish.")}</p>
+    </Modal>
+  );
+}
+
+function BuiltIn() {
   const t = useT();
   const lang = useLang();
   const autos = useQuery({ queryKey: crmKeys.automations, queryFn: () => crm.automations() as Promise<AutomationsOut> });
@@ -34,8 +157,6 @@ export default function FlowsPage() {
 
   return (
     <>
-      <PageHead title={t("الأتمتة", "Automations")} sub={t("الرحلات المدمجة كما تعمل الآن. منشئ التدفقات المرئي في المرحلة 4.", "Built-in journeys as they run now. The visual flow builder comes in phase 4.")} />
-
       <Card title={t("الأتمتة التسويقية", "Marketing automations")}>
         {autos.isLoading ? <Loading /> : <ErrorAlert error={autos.error} />}
         {a ? (
@@ -52,6 +173,9 @@ export default function FlowsPage() {
                     <h3 className="ma-panel__title" style={{ fontSize: 15 }}>{auto.title} <span className="b2b-mono b2b-muted">{auto.key}</span></h3>
                     <Badge def={auto.running ? { label: { ar: "تعمل", en: "Running" }, tone: "success" } : { label: { ar: "متوقفة", en: "Off" }, tone: "neutral" }} />
                   </div>
+                  <p style={{ marginBlock: "0 var(--space-2)" }}>
+                    <Link to={`/flows/builtin/${auto.key}`}>{t("عرض كتدفق ونسخه", "View as a flow / clone")}</Link>
+                  </p>
                   <ol className="b2b-timeline">
                     {auto.rows.map((r, i) => (
                       <li key={`${r.key}:${r.branch ?? ""}:${i}`} className="b2b-timeline__item" data-status={r.copy_ready === false ? "pending" : "succeeded"}>
