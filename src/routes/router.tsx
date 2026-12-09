@@ -23,14 +23,16 @@ const PAGES: Record<string, ReturnType<typeof lazy>> = {
   "email-senders": lazy(() => import("@/pages/email-senders")),
   integrations: lazy(() => import("@/pages/integrations")),
   stages: lazy(() => import("@/pages/stages")),
+  emails: lazy(() => import("@/pages/emails")),
+  "emails/:key": lazy(() => import("@/pages/email-editor")),
 };
 
 function page(element: ReactNode) {
   return <Suspense fallback={<Loading />}>{element}</Suspense>;
 }
 
-/** Later phases of the plan (email studio, settings, site, team). */
-const PLACEHOLDERS = ["emails", "settings", "site", "team"];
+/** Later phases of the plan (settings, site, team). */
+const PLACEHOLDERS = ["settings", "site", "team"];
 
 export const ROUTER = createBrowserRouter([
   { path: "/login", element: <LoginPage /> },

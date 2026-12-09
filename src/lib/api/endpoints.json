@@ -225,6 +225,46 @@
       "method": "POST",
       "path": "admin/crm/pages/{page_hash}/revoke",
       "gap": "b2b"
+    },
+    {
+      "method": "GET",
+      "path": "admin/crm/emails"
+    },
+    {
+      "method": "GET",
+      "path": "admin/crm/emails/{template_key}"
+    },
+    {
+      "method": "PUT",
+      "path": "admin/crm/emails/{template_key}/draft"
+    },
+    {
+      "method": "POST",
+      "path": "admin/crm/emails/{template_key}/publish"
+    },
+    {
+      "method": "POST",
+      "path": "admin/crm/emails/{template_key}/unpublish"
+    },
+    {
+      "method": "GET",
+      "path": "admin/crm/emails/{template_key}/versions"
+    },
+    {
+      "method": "GET",
+      "path": "admin/crm/emails/{template_key}/versions/{version}"
+    },
+    {
+      "method": "GET",
+      "path": "admin/crm/emails/{template_key}/code"
+    },
+    {
+      "method": "POST",
+      "path": "admin/crm/emails/{template_key}/preview"
+    },
+    {
+      "method": "POST",
+      "path": "admin/crm/emails/{template_key}/test"
     }
   ]
 }

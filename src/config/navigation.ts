@@ -46,7 +46,7 @@ export const navigation: NavModule[] = [
       {
         title: { ar: "المحتوى والأتمتة", en: "Content & automation" },
         items: [
-          { href: "/emails", title: { ar: "استوديو البريد", en: "Email studio" }, capability: "emails.view", phase: 2 },
+          { href: "/emails", title: { ar: "استوديو البريد", en: "Email studio" }, capability: "emails.view" },
           { href: "/flows", title: { ar: "الأتمتة", en: "Automations" }, capability: "flows.view" },
           { href: "/runs", title: { ar: "التشغيلات", en: "Runs" }, capability: "flows.view" },
           { href: "/campaigns", title: { ar: "الحملات", en: "Campaigns" }, capability: "campaigns.send" },
