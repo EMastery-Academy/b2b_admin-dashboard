@@ -218,7 +218,13 @@ export type PageCandidate = {
   page: { hash: string; url: string; views: number; created_at: string } | null;
 };
 
-export type PageCandidates = { kind: "offer" | "onboarding"; stages: { id: string; name: string }[]; items: PageCandidate[] };
+export type PageCandidates = {
+  kind: "offer" | "onboarding";
+  stages: { id: string; name: string }[];
+  items: PageCandidate[];
+  /** True until the cutover: B2C creates pages, this backend only mirrors them. */
+  read_only?: boolean;
+};
 
 export type CompanyPage = {
   page_hash: string;

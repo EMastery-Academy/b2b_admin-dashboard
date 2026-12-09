@@ -43,6 +43,7 @@ export function DealPicker({ onCreated }: { onCreated: () => void }) {
     },
   });
 
+  const readOnly = list.data?.read_only === true;
   const kindLabel = kind === "offer" ? t("صفحة عرض السعر", "offer page") : t("صفحة التهيئة", "onboarding page");
   const items = list.data?.items ?? [];
   const name = (d: PageCandidate) => d.company || d.title || `#${d.bitrix_deal_id}`;
@@ -69,6 +70,15 @@ export function DealPicker({ onCreated }: { onCreated: () => void }) {
             : t("الصفقات الرابحة من Bitrix مباشرة، لتجهيز صفحة التهيئة.", "Won deals, live from Bitrix, to prepare the onboarding page.")}
           {list.data?.stages.length ? ` ${t("المراحل:", "Stages:")} ${list.data.stages.map((s) => s.name).join("، ")}` : null}
         </p>
+
+        {readOnly ? (
+          <p className="pg-pick__note">
+            {t(
+              "حتى الانتقال إلى النظام الجديد، ينشئ النظام الحالي الصفحات تلقائيًا عند وصول الصفقة إلى المرحلة، وتظهر هنا خلال دقيقتين. الإنشاء اليدوي متوقف مؤقتًا.",
+              "Until the cutover, the live system creates pages automatically when a deal reaches the stage; they show here within two minutes. Manual creation is paused.",
+            )}
+          </p>
+        ) : null}
 
         <div className="pg-pick__bar">
           <SearchBox
@@ -115,6 +125,7 @@ export function DealPicker({ onCreated }: { onCreated: () => void }) {
                 <div className="pg-pick__actions">
                   {d.crm_url ? <Button kind="ghost" sm icon="link" label="Bitrix" href={d.crm_url} target="_blank" rel="noreferrer" /> : null}
                   {d.page ? <Button kind="ghost" sm icon="link" label={t("فتح الصفحة", "Open page")} href={d.page.url} target="_blank" rel="noreferrer" /> : null}
+                  {readOnly ? null : (
                   <Button
                     kind={d.page ? "soft" : "primary"}
                     sm
@@ -122,13 +133,14 @@ export function DealPicker({ onCreated }: { onCreated: () => void }) {
                     label={d.page ? t("تحديث الصفحة", "Refresh page") : t("إنشاء الصفحة", "Create page")}
                     onClick={() => setPicked(d)}
                   />
+                  )}
                 </div>
               </div>
             ))}
           </div>
         ) : null}
 
-        <div>
+        <div hidden={readOnly}>
           <Button
             kind="ghost"
             sm
