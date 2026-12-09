@@ -1,0 +1,317 @@
+import { apiGet, apiPost, apiPut } from "@/lib/api/client";
+import type { PageResult } from "@/components/ui/paged-list";
+
+/**
+ * The CRM admin API (`/admin/crm/*`), identical on newwebsitebackend and b2b_backend.
+ * Every path used here is listed in `endpoints.json` and checked by `npm run api:parity`.
+ */
+
+export type Range = { from?: string; to?: string };
+export type Page<T> = PageResult<T>;
+
+// ------------------------------------------------------------------ stats
+
+export type Kpi = { value: number; previous: number; delta: number | null };
+export type Breakdown = { key: string; count: number };
+export type MessageTotals = Record<"email" | "whatsapp", Record<"succeeded" | "failed" | "skipped" | "pending" | "total", number>>;
+
+export type Overview = {
+  range: { from: string; to: string };
+  leads: Kpi;
+  booked: Kpi;
+  attended: Kpi;
+  quotes: Kpi;
+  won: Kpi;
+  lead_to_won: number | null;
+  by_source: Breakdown[];
+  by_country: Breakdown[];
+  journeys: Record<string, number>;
+  messages: MessageTotals;
+};
+
+export type FunnelOut = {
+  range: { from: string; to: string };
+  steps: { tag: string; count: number; from_previous: number | null; from_top: number | null }[];
+  exits: { tag: string; count: number }[];
+};
+
+export type Series = { key: string; total: number; points: number[] };
+export type SeriesOut = { range: { from: string; to: string }; days: string[]; series: Series[]; total: number };
+export type MessagesOut = SeriesOut & { totals: MessageTotals };
+export type LeadGroup = "source" | "utm_source" | "country" | "stage" | "status";
+
+// ------------------------------------------------------------------ leads / deals / feeds
+
+export type Lead = {
+  lead_id: string;
+  source: string;
+  status: string;
+  stage: string | null;
+  company: string | null;
+  full_name: string | null;
+  email: string | null;
+  phone: string | null;
+  employees_band: string | null;
+  sales_employees: number | null;
+  country_code: string | null;
+  utm_source: string | null;
+  utm_medium: string | null;
+  utm_campaign: string | null;
+  bitrix_lead_id: number | null;
+  bitrix_deal_id: number | null;
+  assigned_user_id: number | null;
+  created_at: string;
+  updated_at: string;
+  channel: string | null;
+  segments: string[];
+  segment_tags: string[];
+};
+
+export type Execution = {
+  workflow_id: string;
+  kind: string;
+  stage: string | null;
+  bitrix_stage_id: string | null;
+  current_step: string | null;
+  status: string;
+  next_run_at: string | null;
+  started_at: string;
+  updated_at: string;
+};
+
+export type Step = {
+  workflow_id: string;
+  step_key: string;
+  action: string;
+  status: string;
+  attempts: number;
+  provider_reference: string | null;
+  detail: string | null;
+  error: string | null;
+  created_at: string;
+  executed_at: string | null;
+};
+
+export type LeadDetail = { lead: Lead; executions: Execution[]; steps: Step[] };
+
+export type StepFeedItem = Step & {
+  workflow_kind: string;
+  lead_id: string | null;
+  bitrix_entity_id: number | null;
+  company: string | null;
+  full_name: string | null;
+};
+
+export type Deal = {
+  workflow_id: string;
+  bitrix_deal_id: number | null;
+  stage: string | null;
+  bitrix_stage_id: string | null;
+  status: string;
+  current_step: string | null;
+  next_run_at: string | null;
+  started_at: string;
+  updated_at: string;
+  lead_id: string | null;
+  company: string | null;
+  full_name: string | null;
+  email: string | null;
+  phone: string | null;
+  assigned_user_id: number | null;
+  sales_employees: number | null;
+};
+
+export type InboundEvent = {
+  event_id: string;
+  source: string;
+  event_type: string;
+  entity_type: string;
+  entity_id: number;
+  status: string;
+  attempts: number;
+  error: string | null;
+  received_at: string;
+  processed_at: string | null;
+};
+export type InboundPage = Page<InboundEvent> & {
+  last_24h: { source: string; status: string; count: number; last_received_at: string | null }[];
+};
+
+export type StageMapRow = {
+  entity_type: "lead" | "deal";
+  bitrix_stage_id: string;
+  category_id: number;
+  name: string | null;
+  semantics: string | null;
+  semantic_key: string | null;
+  sort_order: number;
+};
+
+// ------------------------------------------------------------------ marketing
+
+export type MarketingStats = {
+  range: { from: string; to: string };
+  contacts: number;
+  hot_contacts: number;
+  hot_threshold: number;
+  days: string[];
+  signals: Series[];
+  signal_total: number;
+  points: Series[];
+  runs: { automation: string; status: string; count: number }[];
+};
+
+export type Contact = {
+  email: string;
+  full_name: string | null;
+  company: string | null;
+  lead_id: string | null;
+  tags: string[];
+  intent_score: number;
+  last_signal_at: string | null;
+  last_marketing_email_at: string | null;
+  intent_alerted_at: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type TagsOut = { contacts: number; groups: { group: string; tags: { tag: string; count: number }[]; total: number }[] };
+
+export type Run = {
+  workflow_id: string;
+  automation: string;
+  lead_id: string | null;
+  status: string;
+  current_step: string | null;
+  detail: string | null;
+  started_at: string;
+  updated_at: string;
+  email: string | null;
+  company: string | null;
+};
+
+export type CompanyPage = {
+  page_hash: string;
+  kind: "offer" | "onboarding";
+  bitrix_deal_id: number | null;
+  lead_id: string | null;
+  company: string | null;
+  slug: string | null;
+  url?: string | null;
+  views: number;
+  first_viewed_at: string | null;
+  last_viewed_at: string | null;
+  revoked_at: string | null;
+  created_at?: string | null;
+  [key: string]: unknown;
+};
+
+export type FormSubmission = {
+  submission_id: string;
+  form_key: string;
+  full_name: string | null;
+  email: string | null;
+  phone: string | null;
+  company: string | null;
+  status: string;
+  notify_attempts: number;
+  notified_to: string | null;
+  notified_at: string | null;
+  last_error: string | null;
+  bitrix_lead_id: number | null;
+  created_at: string;
+  [key: string]: unknown;
+};
+
+/** Loose JSON from status/catalog endpoints rendered as key/value lists. */
+export type Json = Record<string, unknown>;
+
+// ------------------------------------------------------------------ calls
+
+const C = "admin/crm";
+
+export const crm = {
+  overview: (range: Range) => apiGet<Overview>(`${C}/stats/overview`, { query: range }),
+  funnel: (range: Range) => apiGet<FunnelOut>(`${C}/stats/funnel`, { query: range }),
+  leadSeries: (range: Range, group_by: LeadGroup) => apiGet<SeriesOut>(`${C}/stats/leads`, { query: { ...range, group_by } }),
+  messages: (range: Range) => apiGet<MessagesOut>(`${C}/stats/messages`, { query: range }),
+  stageCounts: () => apiGet<{ stage: string; count: number }[]>(`${C}/stats/stages`),
+
+  leads: (query: Record<string, string | number | undefined>) => apiGet<Page<Lead>>(`${C}/leads`, { query }),
+  lead: (leadId: string) => apiGet<LeadDetail>(`${C}/leads/{lead_id}`, { path: { lead_id: leadId } }),
+  leadTags: (leadId: string) => apiGet<unknown>(`${C}/leads/{lead_id}/tags`, { path: { lead_id: leadId } }),
+  wakeLead: (leadId: string) => apiPost<{ workflow_id: string }>(`${C}/leads/{lead_id}/wake`, { path: { lead_id: leadId } }),
+  deals: (query: Record<string, string | number | undefined>) => apiGet<Page<Deal>>(`${C}/deals`, { query }),
+  steps: (query: Record<string, string | number | undefined>) => apiGet<Page<StepFeedItem>>(`${C}/steps`, { query }),
+  inbound: (query: Record<string, string | number | undefined>) => apiGet<InboundPage>(`${C}/inbound-events`, { query }),
+
+  stages: () => apiGet<StageMapRow[]>(`${C}/stages`),
+  syncStages: () => apiPost<StageMapRow[]>(`${C}/stages/sync`),
+  setStageKey: (entity: string, stageId: string, semantic_key: string | null) =>
+    apiPut<StageMapRow[]>(`${C}/stages/{entity_type}/{bitrix_stage_id}`, { path: { entity_type: entity, bitrix_stage_id: stageId }, body: { semantic_key } }),
+  ensureStages: (dryRun: boolean) => apiPost<Json>(`${C}/stages/ensure`, { query: { dry_run: dryRun } }),
+  ensureSetup: (dryRun: boolean) => apiPost<Json>(`${C}/setup/ensure`, { query: { dry_run: dryRun } }),
+  reconcile: () => apiPost<Json>(`${C}/reconcile`),
+  matrix: () => apiGet<Json>(`${C}/matrix`),
+
+  whatsappStatus: () => apiGet<Json>(`${C}/whatsapp/status`),
+  whatsappTemplates: (refresh = false) => apiGet<Json[] | Json>(`${C}/whatsapp/templates`, { query: { refresh } }),
+  whatsappContact: (phone: string) => apiGet<Json>(`${C}/whatsapp/contacts/{phone}`, { path: { phone } }),
+  whatsappTest: (body: Json) => apiPost<Json>(`${C}/whatsapp/test`, { body }),
+  whatsappSubmit: (body: Json) => apiPost<Json>(`${C}/whatsapp/templates/submit`, { body }),
+  emailStatus: () => apiGet<Json>(`${C}/email/status`),
+
+  providerStatus: (kind: "prod" | "b2b") => apiGet<Json>(kind === "b2b" ? `${C}/provider/status` : `${C}/bitrix/status`),
+  acStatus: () => apiGet<Json>(`${C}/activecampaign/status`),
+  acSetup: () => apiPost<Json>(`${C}/activecampaign/setup`),
+
+  forms: () => apiGet<Json[] | Json>(`${C}/forms`),
+  formSubmissions: (query: Record<string, string | number | undefined>) => apiGet<Page<FormSubmission>>(`${C}/forms/submissions`, { query }),
+  renotify: (submissionId: string) => apiPost<Json>(`${C}/forms/submissions/{submission_id}/notify`, { path: { submission_id: submissionId } }),
+
+  webinar: (body: Json) => apiPost<Json>(`${C}/campaigns/webinar`, { body }),
+
+  pages: (limit = 200) => apiGet<CompanyPage[] | Json>(`${C}/pages`, { query: { limit } }),
+  createPage: (bitrix_deal_id: number, kind: "offer" | "onboarding") => apiPost<Json>(`${C}/pages`, { body: { bitrix_deal_id, kind } }),
+  revokePage: (hash: string) => apiPost<Json>(`${C}/pages/{page_hash}/revoke`, { path: { page_hash: hash } }),
+
+  // marketing
+  marketingStats: (range: Range) => apiGet<MarketingStats>(`${C}/marketing/stats`, { query: range }),
+  contacts: (query: Record<string, string | number | undefined>) => apiGet<Page<Contact>>(`${C}/marketing/contacts`, { query }),
+  contact: (email: string) => apiGet<Json>(`${C}/marketing/contact`, { query: { email } }),
+  tags: () => apiGet<TagsOut>(`${C}/marketing/tags`),
+  runs: (query: Record<string, string | number | undefined>) => apiGet<Page<Run>>(`${C}/marketing/runs/page`, { query }),
+  cancelRun: (workflowId: string) => apiPost<Json>(`${C}/marketing/runs/{workflow_id}/cancel`, { path: { workflow_id: workflowId } }),
+  automations: () => apiGet<Json>(`${C}/marketing/automations`),
+  templates: () => apiGet<Json>(`${C}/marketing/templates`),
+};
+
+export const crmKeys = {
+  all: ["crm"] as const,
+  overview: (range: Range) => ["crm", "overview", range] as const,
+  funnel: (range: Range) => ["crm", "funnel", range] as const,
+  leadSeries: (range: Range, group: LeadGroup) => ["crm", "lead-series", range, group] as const,
+  messages: (range: Range) => ["crm", "messages", range] as const,
+  stageCounts: ["crm", "stage-counts"] as const,
+  leads: ["crm", "leads"] as const,
+  lead: (id: string) => ["crm", "lead", id] as const,
+  deals: ["crm", "deals"] as const,
+  steps: ["crm", "steps"] as const,
+  inbound: ["crm", "inbound"] as const,
+  stages: ["crm", "stages"] as const,
+  matrix: ["crm", "matrix"] as const,
+  whatsappStatus: ["crm", "whatsapp", "status"] as const,
+  whatsappTemplates: ["crm", "whatsapp", "templates"] as const,
+  emailStatus: ["crm", "email-status"] as const,
+  provider: ["crm", "provider"] as const,
+  ac: ["crm", "ac"] as const,
+  forms: ["crm", "forms"] as const,
+  formSubmissions: ["crm", "form-submissions"] as const,
+  pages: ["crm", "pages"] as const,
+  marketingStats: (range: Range) => ["crm", "marketing-stats", range] as const,
+  contacts: ["crm", "contacts"] as const,
+  tags: ["crm", "tags"] as const,
+  runs: ["crm", "runs"] as const,
+  automations: ["crm", "automations"] as const,
+  templates: ["crm", "templates"] as const,
+};

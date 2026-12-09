@@ -8,14 +8,29 @@ import { Loading } from "@/components/ui/kit";
 
 const Placeholder = lazy(() => import("@/pages/placeholder"));
 
+const PAGES: Record<string, ReturnType<typeof lazy>> = {
+  overview: lazy(() => import("@/pages/overview")),
+  pipeline: lazy(() => import("@/pages/pipeline")),
+  "pipeline/:leadId": lazy(() => import("@/pages/lead-detail")),
+  deals: lazy(() => import("@/pages/deals")),
+  pages: lazy(() => import("@/pages/company-pages")),
+  contacts: lazy(() => import("@/pages/contacts")),
+  forms: lazy(() => import("@/pages/forms")),
+  flows: lazy(() => import("@/pages/flows")),
+  runs: lazy(() => import("@/pages/runs")),
+  campaigns: lazy(() => import("@/pages/campaigns")),
+  whatsapp: lazy(() => import("@/pages/whatsapp")),
+  "email-senders": lazy(() => import("@/pages/email-senders")),
+  integrations: lazy(() => import("@/pages/integrations")),
+  stages: lazy(() => import("@/pages/stages")),
+};
+
 function page(element: ReactNode) {
   return <Suspense fallback={<Loading />}>{element}</Suspense>;
 }
 
-const PLACEHOLDERS = [
-  "overview", "pipeline", "pipeline/:leadId", "deals", "pages", "contacts", "forms", "emails", "flows", "runs", "campaigns",
-  "whatsapp", "email-senders", "integrations", "stages", "settings", "site", "team",
-];
+/** Later phases of the plan (email studio, settings, site, team). */
+const PLACEHOLDERS = ["emails", "settings", "site", "team"];
 
 export const ROUTER = createBrowserRouter([
   { path: "/login", element: <LoginPage /> },
@@ -28,6 +43,7 @@ export const ROUTER = createBrowserRouter([
     ),
     children: [
       { index: true, element: <LandingRedirect /> },
+      ...Object.entries(PAGES).map(([path, Page]) => ({ path, element: page(<Page />) })),
       ...PLACEHOLDERS.map((path) => ({ path, element: page(<Placeholder />) })),
     ],
   },

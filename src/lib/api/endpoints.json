@@ -1,13 +1,230 @@
 {
-  "$comment": "Endpoints the dashboard calls. `only` = exists on one backend by design (auth). Checked by npm run api:parity.",
+  "$comment": "Endpoints the dashboard calls. `only` = exists on one backend by design; `gap` = known missing on that backend until it is ported (warning). Checked by npm run api:parity.",
   "endpoints": [
-    { "method": "POST", "path": "admin/auth/login", "only": "prod" },
-    { "method": "POST", "path": "admin/auth/refresh", "only": "prod" },
-    { "method": "POST", "path": "admin/auth/logout", "only": "prod" },
-    { "method": "GET", "path": "admin/me", "only": "prod" },
-    { "method": "POST", "path": "identity/login", "only": "b2b" },
-    { "method": "POST", "path": "identity/refresh", "only": "b2b" },
-    { "method": "POST", "path": "identity/logout", "only": "b2b" },
-    { "method": "GET", "path": "identity/me", "only": "b2b" }
+    {
+      "method": "POST",
+      "path": "identity/login",
+      "only": "b2b"
+    },
+    {
+      "method": "POST",
+      "path": "identity/refresh",
+      "only": "b2b"
+    },
+    {
+      "method": "POST",
+      "path": "identity/logout",
+      "only": "b2b"
+    },
+    {
+      "method": "GET",
+      "path": "identity/me",
+      "only": "b2b"
+    },
+    {
+      "method": "POST",
+      "path": "admin/auth/login",
+      "only": "prod"
+    },
+    {
+      "method": "POST",
+      "path": "admin/auth/refresh",
+      "only": "prod"
+    },
+    {
+      "method": "POST",
+      "path": "admin/auth/logout",
+      "only": "prod"
+    },
+    {
+      "method": "GET",
+      "path": "admin/me",
+      "only": "prod"
+    },
+    {
+      "method": "GET",
+      "path": "admin/crm/stats/overview"
+    },
+    {
+      "method": "GET",
+      "path": "admin/crm/stats/funnel"
+    },
+    {
+      "method": "GET",
+      "path": "admin/crm/stats/leads"
+    },
+    {
+      "method": "GET",
+      "path": "admin/crm/stats/messages"
+    },
+    {
+      "method": "GET",
+      "path": "admin/crm/stats/stages"
+    },
+    {
+      "method": "GET",
+      "path": "admin/crm/deals"
+    },
+    {
+      "method": "GET",
+      "path": "admin/crm/steps"
+    },
+    {
+      "method": "GET",
+      "path": "admin/crm/inbound-events"
+    },
+    {
+      "method": "GET",
+      "path": "admin/crm/marketing/stats"
+    },
+    {
+      "method": "GET",
+      "path": "admin/crm/marketing/contacts"
+    },
+    {
+      "method": "GET",
+      "path": "admin/crm/marketing/tags"
+    },
+    {
+      "method": "GET",
+      "path": "admin/crm/marketing/runs/page"
+    },
+    {
+      "method": "GET",
+      "path": "admin/crm/leads"
+    },
+    {
+      "method": "GET",
+      "path": "admin/crm/leads/{lead_id}"
+    },
+    {
+      "method": "GET",
+      "path": "admin/crm/leads/{lead_id}/tags"
+    },
+    {
+      "method": "GET",
+      "path": "admin/crm/stages"
+    },
+    {
+      "method": "GET",
+      "path": "admin/crm/whatsapp/status"
+    },
+    {
+      "method": "GET",
+      "path": "admin/crm/whatsapp/templates"
+    },
+    {
+      "method": "GET",
+      "path": "admin/crm/whatsapp/contacts/{phone}"
+    },
+    {
+      "method": "GET",
+      "path": "admin/crm/matrix"
+    },
+    {
+      "method": "GET",
+      "path": "admin/crm/email/status"
+    },
+    {
+      "method": "GET",
+      "path": "admin/crm/activecampaign/status"
+    },
+    {
+      "method": "GET",
+      "path": "admin/crm/forms"
+    },
+    {
+      "method": "GET",
+      "path": "admin/crm/forms/submissions"
+    },
+    {
+      "method": "GET",
+      "path": "admin/crm/marketing/automations"
+    },
+    {
+      "method": "GET",
+      "path": "admin/crm/marketing/templates"
+    },
+    {
+      "method": "GET",
+      "path": "admin/crm/marketing/runs"
+    },
+    {
+      "method": "GET",
+      "path": "admin/crm/marketing/contact"
+    },
+    {
+      "method": "POST",
+      "path": "admin/crm/leads/{lead_id}/wake"
+    },
+    {
+      "method": "POST",
+      "path": "admin/crm/stages/sync"
+    },
+    {
+      "method": "POST",
+      "path": "admin/crm/stages/ensure"
+    },
+    {
+      "method": "POST",
+      "path": "admin/crm/setup/ensure"
+    },
+    {
+      "method": "POST",
+      "path": "admin/crm/whatsapp/templates/submit"
+    },
+    {
+      "method": "POST",
+      "path": "admin/crm/whatsapp/test"
+    },
+    {
+      "method": "POST",
+      "path": "admin/crm/reconcile"
+    },
+    {
+      "method": "POST",
+      "path": "admin/crm/activecampaign/setup"
+    },
+    {
+      "method": "POST",
+      "path": "admin/crm/campaigns/webinar"
+    },
+    {
+      "method": "POST",
+      "path": "admin/crm/forms/submissions/{submission_id}/notify"
+    },
+    {
+      "method": "POST",
+      "path": "admin/crm/marketing/runs/{workflow_id}/cancel"
+    },
+    {
+      "method": "PUT",
+      "path": "admin/crm/stages/{entity_type}/{bitrix_stage_id}"
+    },
+    {
+      "method": "GET",
+      "path": "admin/crm/bitrix/status",
+      "only": "prod"
+    },
+    {
+      "method": "GET",
+      "path": "admin/crm/provider/status",
+      "only": "b2b"
+    },
+    {
+      "method": "GET",
+      "path": "admin/crm/pages",
+      "gap": "b2b"
+    },
+    {
+      "method": "POST",
+      "path": "admin/crm/pages",
+      "gap": "b2b"
+    },
+    {
+      "method": "POST",
+      "path": "admin/crm/pages/{page_hash}/revoke",
+      "gap": "b2b"
+    }
   ]
 }

@@ -1,1 +1,42 @@
 /* B2B dashboard: page-level pieces on top of the kit (flat, 1px lines, no shadows). */
+
+/* Categorical chart series: brand hues stepped into the chart lightness band and checked with the
+   dataviz validator (light on #ffffff, dark on #17161b: band, chroma, CVD ΔE ≥ 10.8, normal ΔE ≥ 20,
+   contrast ≥ 3:1). Fixed order, never cycled; a 7th series folds into "other" (neutral).
+   Status colours (--success / --warning / --danger) stay reserved for state. */
+:root,
+[data-theme="light"] {
+  --series-1: #7552f2; /* purple */
+  --series-2: #e5503f; /* coral */
+  --series-3: #1789bf; /* sky */
+  --series-4: #c48a00; /* amber */
+  --series-5: #0f9a86; /* teal */
+  --series-6: #b558d6; /* lilac */
+  --series-other: #8f8d96;
+}
+[data-theme="dark"] {
+  --series-1: #9273ff;
+  --series-2: #f2604f;
+  --series-3: #2aa6dc;
+  --series-4: #c78e00;
+  --series-5: #0fae99;
+  --series-6: #c770e6;
+  --series-other: #6f6d76;
+}
+
+.b2b-grid { display: grid; gap: var(--space-4); }
+.b2b-grid--kpis { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
+.b2b-grid--2 { grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); }
+.b2b-toolbar { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; margin-block-end: var(--space-4); }
+.b2b-muted { color: var(--text-muted); font-size: 13px; }
+.b2b-mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; direction: ltr; unicode-bidi: isolate; }
+.b2b-timeline { display: grid; gap: 0; border-inline-start: 1px solid var(--line); margin-inline-start: var(--space-2); }
+.b2b-timeline__item { position: relative; padding-block: var(--space-2); padding-inline-start: var(--space-4); }
+.b2b-timeline__item::before { content: ""; position: absolute; inset-inline-start: -5px; top: 16px; width: 9px; height: 9px; border-radius: 50%; background: var(--line-strong); }
+.b2b-timeline__item[data-status="succeeded"]::before { background: var(--success); }
+.b2b-timeline__item[data-status="failed"]::before { background: var(--danger); }
+.b2b-timeline__item[data-status="pending"]::before { background: var(--warning); }
+.b2b-legend { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); font-size: 12.5px; color: var(--text); list-style: none; padding: 0; margin: var(--space-2) 0 0; }
+.b2b-legend li { display: inline-flex; align-items: center; gap: 6px; }
+.b2b-legend__dot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; }
+.b2b-section { margin-block-start: var(--space-4); }
