@@ -25,7 +25,7 @@ cp .env.example .env.local          # BACKEND_KIND + BACKEND_TARGET
 npm run dev                         # http://localhost:5180
 ```
 
-Local b2b_backend: `BACKEND_KIND=b2b BACKEND_TARGET=http://localhost:8020 npm run dev`, admin accounts via
+Production b2b_backend: `BACKEND_KIND=b2b BACKEND_TARGET=https://api.v3.emasteryacademy.com/_b2b` (a path prefix in the target is kept). Local b2b_backend: `BACKEND_KIND=b2b BACKEND_TARGET=http://localhost:8020 npm run dev`, admin accounts via
 `docker exec -e ADMIN_PASSWORD=… b2b_backend python scripts/provision_admin.py --email … --scopes '*'`.
 
 ## API parity

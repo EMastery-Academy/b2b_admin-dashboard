@@ -36,6 +36,8 @@ function targetOf(env: ProxyEnv): URL | null {
   if (!env.BACKEND_TARGET) return null;
   try {
     const url = new URL(env.BACKEND_TARGET);
+    url.search = "";
+    url.hash = "";
     return ["http:", "https:"].includes(url.protocol) && url.hostname ? url : null;
   } catch {
     return null;
@@ -89,7 +91,9 @@ function clearCookies(secure: boolean): string[] {
 
 async function forward(request: Request, target: URL, init: { body?: BodyInit | null; headers?: Headers } = {}): Promise<Response> {
   const clientUrl = new URL(request.url);
-  const upstreamUrl = new URL(clientUrl.pathname + clientUrl.search, target);
+  // BACKEND_TARGET may carry a path prefix (b2b_backend answers on api.v3 under /_b2b).
+  const base = target.pathname.replace(/\/+$/, "");
+  const upstreamUrl = new URL(base + clientUrl.pathname + clientUrl.search, target.origin);
   const headers = init.headers ?? new Headers(request.headers);
   for (const name of DROP_REQUEST_HEADERS) headers.delete(name);
   const hasBody = !["GET", "HEAD"].includes(request.method);
@@ -105,7 +109,8 @@ async function forward(request: Request, target: URL, init: { body?: BodyInit | 
   if (location) {
     const redirectUrl = new URL(location, upstreamUrl);
     if (redirectUrl.origin === target.origin) {
-      response.headers.set("location", clientUrl.origin + redirectUrl.pathname + redirectUrl.search);
+      const path = base && redirectUrl.pathname.startsWith(`${base}/`) ? redirectUrl.pathname.slice(base.length) : redirectUrl.pathname;
+      response.headers.set("location", clientUrl.origin + path + redirectUrl.search);
     }
   }
   return response;
