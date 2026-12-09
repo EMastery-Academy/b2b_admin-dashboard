@@ -213,18 +213,15 @@
     },
     {
       "method": "GET",
-      "path": "admin/crm/pages",
-      "gap": "b2b"
+      "path": "admin/crm/pages"
     },
     {
       "method": "POST",
-      "path": "admin/crm/pages",
-      "gap": "b2b"
+      "path": "admin/crm/pages"
     },
     {
       "method": "POST",
-      "path": "admin/crm/pages/{page_hash}/revoke",
-      "gap": "b2b"
+      "path": "admin/crm/pages/{page_hash}/revoke"
     },
     {
       "method": "GET",
@@ -344,6 +341,46 @@
     {
       "method": "GET",
       "path": "admin/crm/flows/{flow_id}/runs"
+    },
+    {
+      "method": "GET",
+      "path": "admin/identity/scopes",
+      "only": "b2b"
+    },
+    {
+      "method": "GET",
+      "path": "admin/identity/users",
+      "only": "b2b"
+    },
+    {
+      "method": "POST",
+      "path": "admin/identity/users",
+      "only": "b2b"
+    },
+    {
+      "method": "PATCH",
+      "path": "admin/identity/users/{admin_user_id}",
+      "only": "b2b"
+    },
+    {
+      "method": "GET",
+      "path": "admin/identity/api-keys",
+      "only": "b2b"
+    },
+    {
+      "method": "POST",
+      "path": "admin/identity/api-keys",
+      "only": "b2b"
+    },
+    {
+      "method": "DELETE",
+      "path": "admin/identity/api-keys/{api_key_id}",
+      "only": "b2b"
+    },
+    {
+      "method": "GET",
+      "path": "admin/identity/audit",
+      "only": "b2b"
     }
   ]
 }

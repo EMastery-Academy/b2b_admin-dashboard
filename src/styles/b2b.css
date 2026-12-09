@@ -155,3 +155,20 @@
 .fl-issues li { padding: 6px 8px; margin-block-end: 4px; border-radius: var(--radius-tag); border-inline-start: 3px solid var(--danger); background: color-mix(in srgb, var(--danger) 10%, transparent); }
 .fl-issues li[data-level="warning"] { border-inline-start-color: var(--warning); background: color-mix(in srgb, var(--warning) 14%, transparent); }
 .fl-link { border: 0; background: none; padding: 0; color: var(--purple); cursor: pointer; font: inherit; text-decoration: underline; }
+
+/* Team (b2b mode) */
+.tm-you { margin-inline-start: var(--space-2); font-size: 11px; color: var(--text-muted); border: 1px solid var(--line); border-radius: 999px; padding: 0 6px; }
+.tm-actions { display: flex; gap: var(--space-1); justify-content: flex-end; }
+.tm-note { margin: 0; padding: var(--space-3) var(--space-4); color: var(--text-muted); font-size: 13px; }
+.tm-h { margin: var(--space-4) 0 var(--space-2); font-size: 14px; }
+.tm-scopes { display: grid; gap: var(--space-3); }
+.tm-roles { display: grid; gap: var(--space-2); grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); }
+.tm-role, .tm-check { display: flex; gap: var(--space-2); align-items: flex-start; padding: var(--space-2) var(--space-3); border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
+.tm-role[data-on] { border-color: var(--accent, var(--purple)); box-shadow: inset 0 0 0 1px var(--accent, var(--purple)); }
+.tm-role span, .tm-check span { display: grid; gap: 2px; font-size: 13px; }
+.tm-role small, .tm-check small { color: var(--text-muted); font-size: 11.5px; }
+.tm-role input, .tm-check input { margin-block-start: 3px; accent-color: var(--purple); }
+.tm-grid { display: grid; gap: var(--space-2); grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); }
+.tm-secret { display: flex; gap: var(--space-2); align-items: center; margin-block-start: var(--space-3); }
+.tm-secret code { flex: 1; overflow-wrap: anywhere; padding: var(--space-2) var(--space-3); border-radius: 8px; background: var(--surface-2, var(--line)); font-size: 12.5px; }
+.tm-detail { max-width: 420px; overflow-wrap: anywhere; color: var(--text-muted); font-size: 12.5px; }

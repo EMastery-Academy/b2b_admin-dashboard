@@ -29,14 +29,15 @@ const PAGES: Record<string, ReturnType<typeof lazy>> = {
   "emails/:key": lazy(() => import("@/pages/email-editor")),
   settings: lazy(() => import("@/pages/settings")),
   site: lazy(() => import("@/pages/site")),
+  team: lazy(() => import("@/pages/team")),
 };
 
 function page(element: ReactNode) {
   return <Suspense fallback={<Loading />}>{element}</Suspense>;
 }
 
-/** Later phases of the plan (team). */
-const PLACEHOLDERS = ["team"];
+/** Pages still waiting for their backend. */
+const PLACEHOLDERS: string[] = [];
 
 export const ROUTER = createBrowserRouter([
   { path: "/login", element: <LoginPage /> },

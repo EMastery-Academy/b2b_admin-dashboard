@@ -1,24 +1,23 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { Alert, Badge, Button, Card, Empty, ErrorAlert, Field, Loading, PageHead } from "@/components/ui/kit";
+import { Badge, Button, Card, Empty, ErrorAlert, Field, Loading, PageHead } from "@/components/ui/kit";
 import { ConfirmModal } from "@/components/ui/confirm-modal";
 import { toast } from "@/components/ui/toast";
 import { crm, crmKeys, type CompanyPage } from "@/lib/api/crm";
-import { useAuth, useCan } from "@/lib/auth/store";
+import { useCan } from "@/lib/auth/store";
 import { formatDateTime, formatNumber } from "@/lib/format";
 import { useT } from "@/lib/i18n";
 
 export default function CompanyPagesPage() {
   const t = useT();
-  const kind = useAuth((s) => s.kind);
   const canManage = useCan("pages.manage");
   const client = useQueryClient();
   const [dealId, setDealId] = useState("");
   const [pageKind, setPageKind] = useState<"offer" | "onboarding">("offer");
   const [revoking, setRevoking] = useState<CompanyPage | null>(null);
 
-  const pages = useQuery({ queryKey: crmKeys.pages, queryFn: () => crm.pages(), enabled: kind === "prod" });
+  const pages = useQuery({ queryKey: crmKeys.pages, queryFn: () => crm.pages() });
   const create = useMutation({
     mutationFn: () => crm.createPage(Number(dealId), pageKind),
     onSuccess: (out) => {
@@ -34,16 +33,6 @@ export default function CompanyPagesPage() {
       void client.invalidateQueries({ queryKey: crmKeys.pages });
     },
   });
-
-  if (kind === "b2b")
-    return (
-      <>
-        <PageHead title={t("صفحات الشركات", "Company pages")} />
-        <Alert kind="info" title={t("غير متاحة بعد في الخادم الجديد", "Not on the new backend yet")}>
-          {t("صفحات العروض والانضمام تُنقل إلى b2b_backend قبل التحويل.", "Offer and onboarding pages move to b2b_backend before cutover.")}
-        </Alert>
-      </>
-    );
 
   const rows = Array.isArray(pages.data) ? pages.data : [];
   return (
