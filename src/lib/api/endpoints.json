@@ -1,0 +1,13 @@
+{
+  "$comment": "Endpoints the dashboard calls. `only` = exists on one backend by design (auth). Checked by npm run api:parity.",
+  "endpoints": [
+    { "method": "POST", "path": "admin/auth/login", "only": "prod" },
+    { "method": "POST", "path": "admin/auth/refresh", "only": "prod" },
+    { "method": "POST", "path": "admin/auth/logout", "only": "prod" },
+    { "method": "GET", "path": "admin/me", "only": "prod" },
+    { "method": "POST", "path": "identity/login", "only": "b2b" },
+    { "method": "POST", "path": "identity/refresh", "only": "b2b" },
+    { "method": "POST", "path": "identity/logout", "only": "b2b" },
+    { "method": "GET", "path": "identity/me", "only": "b2b" }
+  ]
+}

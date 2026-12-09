@@ -1,0 +1,38 @@
+name: Deploy to Cloudflare Pages
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-deploy:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
+      - name: API parity (skips when openapi/*.json are absent, as in CI; run locally before a release)
+        run: npm run api:parity
+      - name: Deploy
+        if: github.event_name != 'pull_request'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        # BACKEND_TARGET / BACKEND_KIND are Pages project variables (Settings → Variables), so the
+        # cutover to b2b_backend is a variable change plus redeploy, not a code change.
+        run: >
+          npx wrangler pages deploy dist --project-name mastery-b2b-admin --branch main
+          --commit-hash "${{ github.sha }}" --commit-message "${{ github.event.head_commit.message || 'manual deploy' }}"
