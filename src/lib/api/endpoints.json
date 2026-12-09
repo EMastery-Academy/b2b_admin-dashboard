@@ -381,6 +381,14 @@
       "method": "GET",
       "path": "admin/identity/audit",
       "only": "b2b"
+    },
+    {
+      "method": "GET",
+      "path": "admin/crm/leads/facets"
+    },
+    {
+      "method": "GET",
+      "path": "admin/crm/pages/candidates"
     }
   ]
 }

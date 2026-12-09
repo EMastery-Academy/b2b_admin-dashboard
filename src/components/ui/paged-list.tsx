@@ -20,6 +20,20 @@ export type PageResult<T> = {
   offset: number;
 };
 
+/** A one-click saved query: sets these filter values (other filters are cleared). */
+export type QuickQuery = {
+  key: string;
+  label: string;
+  /** Shown as a count badge; omit when unknown. */
+  count?: number;
+  /** Optional hint on hover (what the query means). */
+  hint?: string;
+  filters: Record<string, string>;
+};
+
+/** A titled row of quick queries. */
+export type QuickQueryGroup = { label: string; queries: QuickQuery[] };
+
 /** A toolbar filter that maps to one API query parameter (select-based). */
 export type ListFilter = {
   /** API query-param name, e.g. `status`, `payment_status`, `published`. */
@@ -52,6 +66,8 @@ export type PagedListProps<T> = {
   multiFilters?: ListFilter[];
   /** Extra controls rendered after the filters (e.g. a source switch). */
   toolbar?: ReactNode;
+  /** Rows of one-click queries above the list (funnel position, segment ...). */
+  quickQueries?: QuickQueryGroup[];
   empty?: string;
   pageSize?: number;
   /** Refresh this list on navigation and when the admin returns to the browser tab. */
@@ -88,6 +104,7 @@ export function PagedList<T>({
   filters,
   multiFilters,
   toolbar,
+  quickQueries,
   empty,
   pageSize = 25,
   refreshOnFocus = false,
@@ -196,8 +213,43 @@ export function PagedList<T>({
             </>
           ) : undefined
   );
+  const isActive = (q: QuickQuery) => {
+    const keys = Object.keys(q.filters);
+    return keys.length > 0 && keys.every((k) => values[k] === q.filters[k]) &&
+      Object.entries(values).every(([k, v]) => !v || k in q.filters);
+  };
+  const quick = quickQueries?.length ? (
+    <div className="ma-quick" role="group" aria-label={t("استعلامات سريعة", "Quick queries")}>
+      {quickQueries.map((group) => (
+        <div key={group.label} className="ma-quick__row">
+          <span className="ma-quick__label">{group.label}</span>
+          {group.queries.map((q) => {
+            const active = isActive(q);
+            return (
+              <button
+                key={q.key}
+                type="button"
+                className={`ma-quick__chip${active ? " is-active" : ""}`}
+                aria-pressed={active}
+                title={q.hint}
+                onClick={() => {
+                  setValues(active ? {} : { ...q.filters });
+                  setOffset(0);
+                }}
+              >
+                {q.label}
+                {q.count != null ? <span className="ma-quick__count">{q.count}</span> : null}
+              </button>
+            );
+          })}
+        </div>
+      ))}
+    </div>
+  ) : null;
+
   return (
     <Card flush>
+      {quick}
       {board ? <div className="ma-board-toolbar"><ViewToggle value={view} onChange={setView} />{controls}</div> : null}
       {board && view === "board" ? <KanbanBoard {...board}
         visibleStage={values[board.stageFilterKey] || undefined}

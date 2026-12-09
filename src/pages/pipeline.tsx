@@ -1,12 +1,29 @@
 import { Link } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
 
-import { PagedList } from "@/components/ui/paged-list";
+import { PagedList, type QuickQueryGroup } from "@/components/ui/paged-list";
 import { PageHead } from "@/components/ui/kit";
 import { crm, crmKeys, type Lead } from "@/lib/api/crm";
 import { formatDate } from "@/lib/format";
 import { useLang, useT } from "@/lib/i18n";
-import { FUNNEL_LABELS, LEAD_SOURCES, LEAD_STAGES, STATUS_FILTER, sourceLabel, stageLabel } from "@/features/crm/labels";
-import { StatusBadge } from "@/features/crm/ui";
+import { FUNNEL_LABELS, LEAD_SOURCES, LEAD_STAGES, STATUS_FILTER, runStatusBadge, sourceLabel, stageLabel } from "@/features/crm/labels";
+import { SegmentChips, StatusBadge, TagChips } from "@/features/crm/ui";
+import { describeTag, groupOptions, SEGMENTS, segmentText, tagText } from "@/features/crm/tags";
+
+type L = { ar: string; en: string };
+
+/** Where a lead stands now (backend FUNNEL_POSITIONS / FUNNEL_FLAGS). */
+const FUNNEL_QUERIES: [string, L, L][] = [
+  ["registered", { ar: "سجّل ولم يحجز", en: "Registered, not booked" }, { ar: "ترك بياناته ولم يحجز جلسة بعد", en: "Left details, no session booked yet" }],
+  ["booked", { ar: "حجز وينتظر الجلسة", en: "Booked, session ahead" }, { ar: "حجز جلسة ولم تُعقد بعد", en: "Session booked, not held yet" }],
+  ["no_show", { ar: "لم يحضر", en: "Missed the session" }, { ar: "غاب عن الجلسة ولم يحضر بعدها", en: "Missed the session and has not attended since" }],
+  ["attended", { ar: "حضر ولم يستلم عرضًا", en: "Attended, no quote yet" }, { ar: "حضر الجلسة وينتظر عرض السعر", en: "Attended, waiting for a quote" }],
+  ["quoted", { ar: "استلم عرضًا ولم يُغلق", en: "Quoted, not closed" }, { ar: "أُرسل له عرض السعر والصفقة مفتوحة", en: "Quote sent, deal still open" }],
+  ["won", { ar: "أصبح عميلًا", en: "Customer" }, { ar: "الصفقة رابحة", en: "Deal won" }],
+  ["nurture", { ar: "في الرعاية", en: "In nurture" }, { ar: "في برنامج رسائل الرعاية", en: "In the nurture message track" }],
+];
+const HEAT_TAGS = ["time:month", "time:3months", "time:exploring"];
+const SEGMENT_TAG_GROUPS = ["time", "plan", "role", "sector", "pain", "src", "geo"];
 
 function leadQuery(params: { query?: string; offset: number; limit: number; filters: Record<string, string> }) {
   return { q: params.query, offset: params.offset, limit: params.limit, ...params.filters };
@@ -16,6 +33,35 @@ export default function PipelinePage() {
   const t = useT();
   const lang = useLang();
   const name = (l: Lead) => l.company || l.full_name || l.email || "—";
+  const facets = useQuery({ queryKey: crmKeys.leadFacets, queryFn: crm.leadFacets, staleTime: 30_000 });
+  const f = facets.data;
+  const count = (rec: Record<string, number> | undefined, key: string) => (f ? rec?.[key] ?? 0 : undefined);
+
+  const quickQueries: QuickQueryGroup[] = [
+    {
+      label: t("مرحلة الرحلة", "Journey step"),
+      queries: FUNNEL_QUERIES.map(([key, label, hint]) => ({
+        key, label: label[lang], hint: hint[lang], filters: { funnel: key },
+        count: key === "nurture" ? count(f?.flags, key) : count(f?.funnel, key),
+      })),
+    },
+    {
+      label: t("الحرارة", "Heat"),
+      queries: HEAT_TAGS.map((tag) => ({ key: tag, label: describeTag(tag, lang).label, filters: { segment_tag: tag }, count: count(f?.tags, tag) })),
+    },
+    {
+      label: t("الشريحة", "Segment"),
+      queries: Object.entries(f?.segments ?? {}).map(([code, n]) => ({
+        key: code, label: segmentText(code, lang), hint: SEGMENTS[code]?.action[lang], filters: { segment: code }, count: n,
+      })),
+    },
+    {
+      label: t("حالة الرحلة", "Journey status"),
+      queries: Object.entries(f?.statuses ?? {}).filter(([k]) => k !== "(none)").map(([status, n]) => ({
+        key: status, label: runStatusBadge(status)?.label[lang] ?? status, filters: { status }, count: n,
+      })),
+    },
+  ].filter((g) => g.queries.length > 0);
 
   return (
     <>
@@ -29,8 +75,12 @@ export default function PipelinePage() {
           { key: "stage", label: t("المرحلة", "Stage"), options: LEAD_STAGES.map(([v, l]) => ({ value: v, label: l[lang] })) },
           { key: "source", label: t("المصدر", "Source"), options: LEAD_SOURCES.map(([v, l]) => ({ value: v, label: l[lang] })) },
           { key: "status", label: t("حالة الرحلة", "Journey status"), options: STATUS_FILTER(t) },
-          { key: "tag", label: t("وسم الرحلة", "Journey tag"), options: Object.entries(FUNNEL_LABELS).map(([v, l]) => ({ value: v, label: l[lang] })) },
+          { key: "funnel", label: t("أين وصل", "Where they are"), options: FUNNEL_QUERIES.map(([v, l]) => ({ value: v, label: l[lang] })) },
+          { key: "tag", label: t("مرّ بخطوة", "Reached step"), options: Object.entries(FUNNEL_LABELS).map(([v]) => ({ value: v, label: describeTag(v, lang).label })) },
+          { key: "segment", label: t("الشريحة", "Segment"), options: Object.keys(SEGMENTS).map((code) => ({ value: code, label: segmentText(code, lang) })) },
+          { key: "segment_tag", label: t("إجابة الحجز", "Booking answer"), options: SEGMENT_TAG_GROUPS.flatMap((g) => groupOptions(g, lang).map((o) => ({ value: o.value, label: tagText(o.value, lang) }))) },
         ]}
+        quickQueries={quickQueries}
         board={{
           stageFilterKey: "stage",
           columns: LEAD_STAGES.filter(([v]) => v !== "junk").map(([v, l]) => ({ value: v, label: l[lang] })),
@@ -44,6 +94,7 @@ export default function PipelinePage() {
               <strong>{name(l)}</strong>
               {l.company && l.full_name ? <span className="b2b-muted">{l.full_name}</span> : null}
               <span className="b2b-muted">{[sourceLabel(l.source, lang), l.country_code, formatDate(l.created_at)].filter(Boolean).join(" · ")}</span>
+              {l.segment_tags?.length ? <TagChips tags={l.segment_tags.filter((x) => x.startsWith("time:") || x.startsWith("plan:"))} showGroup={false} /> : null}
               <StatusBadge status={l.status} />
             </Link>
           ),
@@ -54,7 +105,10 @@ export default function PipelinePage() {
           { key: "email", header: t("البريد", "Email"), cell: (l) => <span className="b2b-mono">{l.email ?? "—"}</span>, exportValue: (l) => l.email },
           { key: "stage", header: t("المرحلة", "Stage"), cell: (l) => stageLabel(l.stage, lang), exportValue: (l) => stageLabel(l.stage, lang) },
           { key: "status", header: t("الرحلة", "Journey"), cell: (l) => <StatusBadge status={l.status} />, exportValue: (l) => l.status },
+          { key: "segments", header: t("الشريحة", "Segment"), cell: (l) => <SegmentChips codes={l.segments} />, exportValue: (l) => (l.segments ?? []).map((c) => segmentText(c, lang)).join("، ") },
+          { key: "answers", header: t("إجابات الحجز", "Booking answers"), cell: (l) => <TagChips tags={(l.segment_tags ?? []).filter((x) => ["time", "plan", "role", "sector"].includes(x.split(":")[0]))} showGroup={false} max={3} />, exportValue: (l) => (l.segment_tags ?? []).map((x) => tagText(x, lang)).join("، ") },
           { key: "source", header: t("المصدر", "Source"), cell: (l) => sourceLabel(l.source, lang), exportValue: (l) => l.source },
+          { key: "channel", header: t("القناة", "Channel"), cell: (l) => (l.channel ? describeTag(`src:${l.channel}`, lang).label : "—"), exportValue: (l) => l.channel },
           { key: "utm_source", header: "UTM", cell: (l) => l.utm_source ?? "—" },
           { key: "country_code", header: t("الدولة", "Country"), cell: (l) => l.country_code ?? "—" },
           { key: "sales_employees", header: t("فريق المبيعات", "Sales team"), align: "end", cell: (l) => l.sales_employees ?? l.employees_band ?? "—" },

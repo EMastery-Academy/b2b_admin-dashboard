@@ -1,31 +1,21 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { Badge, Button, Card, Empty, ErrorAlert, Field, Loading, PageHead } from "@/components/ui/kit";
+import { Badge, Button, Card, Empty, ErrorAlert, Loading, PageHead } from "@/components/ui/kit";
 import { ConfirmModal } from "@/components/ui/confirm-modal";
-import { toast } from "@/components/ui/toast";
 import { crm, crmKeys, type CompanyPage } from "@/lib/api/crm";
 import { useCan } from "@/lib/auth/store";
 import { formatDateTime, formatNumber } from "@/lib/format";
 import { useT } from "@/lib/i18n";
+import { DealPicker } from "@/features/crm/deal-picker";
 
 export default function CompanyPagesPage() {
   const t = useT();
   const canManage = useCan("pages.manage");
   const client = useQueryClient();
-  const [dealId, setDealId] = useState("");
-  const [pageKind, setPageKind] = useState<"offer" | "onboarding">("offer");
   const [revoking, setRevoking] = useState<CompanyPage | null>(null);
 
   const pages = useQuery({ queryKey: crmKeys.pages, queryFn: () => crm.pages() });
-  const create = useMutation({
-    mutationFn: () => crm.createPage(Number(dealId), pageKind),
-    onSuccess: (out) => {
-      toast.success(t("تم إنشاء الصفحة", "Page ready"), String(out.url ?? ""));
-      setDealId("");
-      void client.invalidateQueries({ queryKey: crmKeys.pages });
-    },
-  });
   const revoke = useMutation({
     mutationFn: (hash: string) => crm.revokePage(hash),
     onSuccess: () => {
@@ -38,24 +28,7 @@ export default function CompanyPagesPage() {
   return (
     <>
       <PageHead title={t("صفحات الشركات", "Company pages")} sub={t("صفحات العرض والانضمام لكل صفقة", "Offer and onboarding pages per deal")} />
-      {canManage ? (
-        <Card title={t("إنشاء صفحة من صفقة", "Create from a deal")}>
-          <form
-            className="b2b-toolbar"
-            style={{ alignItems: "end" }}
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (Number(dealId) > 0) create.mutate();
-            }}
-          >
-            <Field id="deal-id" label={t("رقم الصفقة في Bitrix", "Bitrix deal id")} type="number" value={dealId} onChange={setDealId} required min={1} />
-            <Field id="page-kind" label={t("النوع", "Kind")} value={pageKind} onChange={(v) => setPageKind(v as "offer" | "onboarding")}
-              options={[["offer", t("عرض", "Offer")], ["onboarding", t("انضمام", "Onboarding")]]} />
-            <Button kind="primary" type="submit" icon="plus" label={t("إنشاء", "Create")} disabled={create.isPending || !(Number(dealId) > 0)} />
-          </form>
-          <ErrorAlert error={create.error} />
-        </Card>
-      ) : null}
+      {canManage ? <DealPicker onCreated={() => void client.invalidateQueries({ queryKey: crmKeys.pages })} /> : null}
 
       <Card flush className="b2b-section">
         {pages.isLoading ? <Loading /> : <ErrorAlert error={pages.error} />}

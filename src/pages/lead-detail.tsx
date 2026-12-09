@@ -8,7 +8,8 @@ import { useCan } from "@/lib/auth/store";
 import { formatDateTime } from "@/lib/format";
 import { useLang, useT } from "@/lib/i18n";
 import { CHANNEL_LABELS, sourceLabel, stageLabel } from "@/features/crm/labels";
-import { ShortId, StatusBadge } from "@/features/crm/ui";
+import { tagText } from "@/features/crm/tags";
+import { ShortId, StatusBadge, SegmentChips, TagChips } from "@/features/crm/ui";
 
 export default function LeadDetailPage() {
   const t = useT();
@@ -53,8 +54,9 @@ export default function LeadDetailPage() {
               [t("حجم فريق المبيعات", "Sales team"), lead.sales_employees ?? lead.employees_band ?? "—"],
               [t("المصدر", "Source"), sourceLabel(lead.source, lang)],
               ["UTM", [lead.utm_source, lead.utm_medium, lead.utm_campaign].filter(Boolean).join(" / ") || "—"],
-              [t("القناة", "Channel"), lead.channel ?? "—"],
-              [t("الشرائح", "Segments"), lead.segment_tags.length ? lead.segment_tags.map((s) => <span key={s} className="ma-tag ma-tag--soft" style={{ marginInlineEnd: 4 }}>{s}</span>) : "—"],
+              [t("القناة", "Channel"), lead.channel ? tagText(`src:${lead.channel}`, lang, false) : "—"],
+              [t("الشريحة", "Segment"), <SegmentChips key="segments" codes={lead.segments} />],
+              [t("إجابات الحجز", "Booking answers"), <TagChips key="tags" tags={lead.segment_tags} />],
               ["Bitrix", <span key="bitrix" className="b2b-mono">{[lead.bitrix_lead_id && `L${lead.bitrix_lead_id}`, lead.bitrix_deal_id && `D${lead.bitrix_deal_id}`].filter(Boolean).join(" · ") || "—"}</span>],
               [t("أُنشئ", "Created"), formatDateTime(lead.created_at)],
               [t("آخر تحديث", "Updated"), formatDateTime(lead.updated_at)],
