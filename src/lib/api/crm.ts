@@ -47,6 +47,8 @@ export type Lead = {
   source: string;
   status: string;
   stage: string | null;
+  /** Exact Bitrix lead status (the board column). */
+  bitrix_status_id?: string | null;
   company: string | null;
   full_name: string | null;
   email: string | null;

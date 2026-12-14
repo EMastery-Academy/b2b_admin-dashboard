@@ -42,22 +42,25 @@ export type ListFilter = {
   options: { value: string; label: string }[];
 };
 
+export type PageParams = {
+  query?: string;
+  offset: number;
+  limit: number;
+  /** Selected filter values, keyed by API param name; unset keys are omitted. */
+  filters: Record<string, string>;
+  /** Selected multi-filter values, keyed by API param name; empty keys are omitted. */
+  multi?: Record<string, string[]>;
+  /** Present when `sort` is configured. */
+  sort?: SortState;
+};
+
 export type PagedListProps<T> = {
   /** Stable query key prefix for this list (e.g. `["iam", "admin-users"]`). */
   queryKeyBase: readonly unknown[];
-  fetchPage: (params: {
-    query?: string;
-    offset: number;
-    limit: number;
-    /** Selected filter values, keyed by API param name; unset keys are omitted. */
-    filters: Record<string, string>;
-    /** Selected multi-filter values, keyed by API param name; empty keys are omitted. */
-    multi?: Record<string, string[]>;
-    /** Present when `sort` is configured. */
-    sort?: SortState;
-  }) => Promise<PageResult<T>>;
+  fetchPage: (params: PageParams) => Promise<PageResult<T>>;
   columns: Column<T>[];
-  board?: Omit<KanbanConfig<T>, "queryKey" | "fetchPage"> & { stageFilterKey: string };
+  /** `fetchColumn` (optional) serves board columns, e.g. from one shared request instead of one per column. */
+  board?: Omit<KanbanConfig<T>, "queryKey" | "fetchPage"> & { stageFilterKey: string; fetchColumn?: (params: PageParams) => Promise<PageResult<T>> };
 
   searchPlaceholder?: string;
   /** Select filters wired straight to API query params. */
@@ -254,7 +257,7 @@ export function PagedList<T>({
       {board && view === "board" ? <KanbanBoard {...board}
         visibleStage={values[board.stageFilterKey] || undefined}
         queryKey={[...queryKeyBase, "board", { search, values, multiValues, order }]}
-        fetchPage={(stage, offset) => fetchPage({ query: search || undefined, offset, limit: 25,
+        fetchPage={(stage, offset) => (board.fetchColumn ?? fetchPage)({ query: search || undefined, offset, limit: 25,
           filters: { ...values, [board.stageFilterKey]: stage }, multi: multiValues, sort: order })}
       /> : (
 
