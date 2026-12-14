@@ -1,8 +1,10 @@
 import { Link } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { PagedList, type QuickQueryGroup } from "@/components/ui/paged-list";
-import { PageHead } from "@/components/ui/kit";
+import { Button, ErrorAlert, PageHead } from "@/components/ui/kit";
+import { toast } from "@/components/ui/toast";
+import { useCan } from "@/lib/auth/store";
 import { crm, crmKeys, type Lead } from "@/lib/api/crm";
 import { formatDate } from "@/lib/format";
 import { useLang, useT } from "@/lib/i18n";
@@ -33,7 +35,22 @@ export default function PipelinePage() {
   const t = useT();
   const lang = useLang();
   const name = (l: Lead) => l.company || l.full_name || l.email || "—";
+  const client = useQueryClient();
+  const canAct = useCan("pipeline.act");
   const facets = useQuery({ queryKey: crmKeys.leadFacets, queryFn: crm.leadFacets, staleTime: 30_000 });
+  const sync = useMutation({
+    mutationFn: crm.syncLeads,
+    onSuccess: (r) => {
+      toast.success(
+        t(
+          `تمت المزامنة مع Bitrix: ${r.checked} عميل، ${r.deleted} محذوف، ${r.updated} محدّث`,
+          `Synced with Bitrix: ${r.checked} checked, ${r.deleted} deleted, ${r.updated} updated`,
+        ),
+      );
+      void client.invalidateQueries({ queryKey: crmKeys.leads });
+      void client.invalidateQueries({ queryKey: crmKeys.leadFacets });
+    },
+  });
   const f = facets.data;
   const count = (rec: Record<string, number> | undefined, key: string) => (f ? rec?.[key] ?? 0 : undefined);
 
@@ -65,7 +82,21 @@ export default function PipelinePage() {
 
   return (
     <>
-      <PageHead title={t("مسار العملاء", "Pipeline")} sub={t("المرحلة من Bitrix؛ الرحلة تتبعها تلقائيًا", "Stages come from Bitrix; the journey follows them")} />
+      <PageHead
+        title={t("مسار العملاء", "Pipeline")}
+        sub={t("المرحلة من Bitrix؛ الرحلة تتبعها تلقائيًا. العملاء المحذوفون من Bitrix لا يظهرون هنا", "Stages come from Bitrix; the journey follows them. Leads deleted in Bitrix are left out")}
+        actions={
+          canAct ? (
+            <Button
+              icon="refresh"
+              label={sync.isPending ? t("جارٍ المزامنة…", "Syncing…") : t("مزامنة مع Bitrix", "Sync with Bitrix")}
+              disabled={sync.isPending}
+              onClick={() => sync.mutate()}
+            />
+          ) : null
+        }
+      />
+      <ErrorAlert error={sync.error} />
       <PagedList<Lead>
         queryKeyBase={crmKeys.leads}
         fetchPage={(p) => crm.leads(leadQuery(p))}
@@ -74,7 +105,7 @@ export default function PipelinePage() {
         filters={[
           { key: "stage", label: t("المرحلة", "Stage"), options: LEAD_STAGES.map(([v, l]) => ({ value: v, label: l[lang] })) },
           { key: "source", label: t("المصدر", "Source"), options: LEAD_SOURCES.map(([v, l]) => ({ value: v, label: l[lang] })) },
-          { key: "status", label: t("حالة الرحلة", "Journey status"), options: STATUS_FILTER(t) },
+          { key: "status", label: t("حالة الرحلة", "Journey status"), options: [...STATUS_FILTER(t), { value: "deleted", label: t("محذوف من Bitrix", "Deleted in Bitrix") }] },
           { key: "funnel", label: t("أين وصل", "Where they are"), options: FUNNEL_QUERIES.map(([v, l]) => ({ value: v, label: l[lang] })) },
           { key: "tag", label: t("مرّ بخطوة", "Reached step"), options: Object.entries(FUNNEL_LABELS).map(([v]) => ({ value: v, label: describeTag(v, lang).label })) },
           { key: "segment", label: t("الشريحة", "Segment"), options: Object.keys(SEGMENTS).map((code) => ({ value: code, label: segmentText(code, lang) })) },

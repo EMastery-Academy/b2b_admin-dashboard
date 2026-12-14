@@ -499,6 +499,31 @@
       "method": "GET",
       "path": "admin/platform/webhooks/deliveries",
       "only": "b2b"
+    },
+    {
+      "method": "POST",
+      "path": "admin/crm/leads/sync",
+      "only": "b2b"
+    },
+    {
+      "method": "GET",
+      "path": "admin/crm/leads/{lead_id}/journey",
+      "only": "b2b"
+    },
+    {
+      "method": "POST",
+      "path": "admin/crm/leads/{lead_id}/journey/stop",
+      "only": "b2b"
+    },
+    {
+      "method": "POST",
+      "path": "admin/crm/bitrix/{entity}/{entity_id}/move",
+      "only": "b2b"
+    },
+    {
+      "method": "POST",
+      "path": "admin/crm/bitrix/lead/{entity_id}/no-answer",
+      "only": "b2b"
     }
   ]
 }
