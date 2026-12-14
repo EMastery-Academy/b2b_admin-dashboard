@@ -1,9 +1,12 @@
+import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams } from "react-router-dom";
 
-import { Button, Card, Dl, Empty, ErrorAlert, Loading, PageHead } from "@/components/ui/kit";
+import { ConfirmModal } from "@/components/ui/confirm-modal";
+import { Alert, Button, Card, Dl, Empty, ErrorAlert, Loading, PageHead } from "@/components/ui/kit";
+import { SelectField } from "@/components/ui/select";
 import { toast } from "@/components/ui/toast";
-import { crm, crmKeys } from "@/lib/api/crm";
+import { crm, crmKeys, type JourneyWorkflow, type MoveResult } from "@/lib/api/crm";
 import { useCan } from "@/lib/auth/store";
 import { formatDateTime } from "@/lib/format";
 import { useLang, useT } from "@/lib/i18n";
@@ -19,6 +22,7 @@ export default function LeadDetailPage() {
   const canWrite = useCan("pipeline.act");
 
   const detail = useQuery({ queryKey: crmKeys.lead(leadId), queryFn: () => crm.lead(leadId), enabled: Boolean(leadId) });
+  const deleted = detail.data?.lead.status === "deleted";
   const wake = useMutation({
     mutationFn: () => crm.wakeLead(leadId),
     onSuccess: () => {
@@ -39,9 +43,15 @@ export default function LeadDetailPage() {
         title={lead.company || lead.full_name || lead.email || lead.lead_id}
         status={<StatusBadge status={lead.status} />}
         sub={stageLabel(lead.stage, lang)}
-        actions={canWrite ? <Button kind="primary" icon="refresh" label={t("تنبيه الرحلة", "Wake journey")} disabled={wake.isPending} onClick={() => wake.mutate()} /> : null}
+        actions={canWrite && !deleted ? <Button kind="primary" icon="refresh" label={t("تنبيه الرحلة", "Wake journey")} disabled={wake.isPending} onClick={() => wake.mutate()} /> : null}
       />
       <ErrorAlert error={wake.error} />
+      {deleted ? (
+        <Alert kind="warning" title={t("حُذف هذا العميل من Bitrix", "This lead was deleted in Bitrix")}>
+          {t("لا يظهر في القوائم والأرقام، وتوقفت كل رسائله وأتمتته.", "It is left out of lists and counts, and all its messages and automations stopped.")}
+        </Alert>
+      ) : null}
+      {canWrite && !deleted && lead.bitrix_lead_id ? <LeadControls leadId={leadId} bitrixLeadId={lead.bitrix_lead_id} /> : null}
 
       <div className="b2b-grid b2b-grid--2">
         <Card title={t("بيانات العميل", "Lead")}>
@@ -90,6 +100,8 @@ export default function LeadDetailPage() {
         </Card>
       </div>
 
+      <AutomationsCard leadId={leadId} canStop={canWrite && !deleted} />
+
       <Card title={t("الخط الزمني", "Timeline")} className="b2b-section">
         {sorted.length ? (
           <ol className="b2b-timeline">
@@ -113,5 +125,156 @@ export default function LeadDetailPage() {
         )}
       </Card>
     </>
+  );
+}
+
+const NONE = "__none__";
+
+/** Move the lead in Bitrix (the journey reacts at once) or mark an unanswered call. */
+function LeadControls({ leadId, bitrixLeadId }: { leadId: string; bitrixLeadId: number }) {
+  const t = useT();
+  const client = useQueryClient();
+  const [target, setTarget] = useState(NONE);
+  const [confirming, setConfirming] = useState<"move" | "no_answer" | null>(null);
+  const stages = useQuery({ queryKey: crmKeys.stages, queryFn: crm.stages, staleTime: 60_000 });
+  const leadStatuses = (stages.data ?? [])
+    .filter((row) => row.entity_type === "lead")
+    .sort((a, b) => a.sort_order - b.sort_order);
+  const targetName = leadStatuses.find((row) => row.bitrix_stage_id === target)?.name ?? target;
+
+  const done = (r: MoveResult) => {
+    setConfirming(null);
+    if (r.changed) toast.success(t(`نُقل في Bitrix إلى «${r.to_name ?? r.to}»`, `Moved in Bitrix to "${r.to_name ?? r.to}"`));
+    else toast.info(r.detail ?? t("لا تغيير", "No change"));
+    window.setTimeout(() => {
+      void client.invalidateQueries({ queryKey: crmKeys.lead(leadId) });
+      void client.invalidateQueries({ queryKey: crmKeys.journey(leadId) });
+    }, 1500);
+  };
+  const move = useMutation({ mutationFn: () => crm.moveRecord("lead", bitrixLeadId, target), onSuccess: done });
+  const noAnswer = useMutation({ mutationFn: () => crm.markNoAnswer(bitrixLeadId), onSuccess: done });
+
+  return (
+    <Card title={t("تحريك العميل في Bitrix", "Move the lead in Bitrix")} className="b2b-section">
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+        <Button icon="message" label={t("لم يرد على المكالمة", "Call not answered")} disabled={noAnswer.isPending} onClick={() => setConfirming("no_answer")} />
+        <span className="b2b-muted">{t("أو انقله إلى:", "or move to:")}</span>
+        <SelectField
+          label={t("المرحلة", "Stage")}
+          value={target}
+          onChange={setTarget}
+          options={[{ value: NONE, label: t("اختر مرحلة", "Pick a stage") }, ...leadStatuses.map((row) => ({ value: row.bitrix_stage_id, label: row.name ?? row.bitrix_stage_id }))]}
+        />
+        <Button kind="primary" icon="send" label={t("نقل", "Move")} disabled={target === NONE || move.isPending} onClick={() => setConfirming("move")} />
+      </div>
+      <p className="b2b-muted" style={{ margin: "8px 0 0" }}>
+        {t(
+          "«لم يرد» ينقله إلى No Answer 1 ويرسل واتساب «حاولنا نتواصل معك». بعد 24 ساعة بلا رد ينتقل إلى No Answer 2، وبعد 7 أيام إلى «متردد / Nurturing».",
+          "“Call not answered” moves it to No Answer 1 and sends the “we tried to call you” WhatsApp. After 24 h without an answer it moves to No Answer 2, and 7 days later to “متردد / Nurturing”.",
+        )}
+      </p>
+      <ErrorAlert error={move.error ?? noAnswer.error} />
+      <ConfirmModal
+        open={confirming !== null}
+        onOpenChange={(open) => !open && setConfirming(null)}
+        tone="warning"
+        title={confirming === "no_answer" ? t("تسجيل «لم يرد»؟", "Mark the call as not answered?") : t(`نقل العميل إلى «${targetName}»؟`, `Move the lead to "${targetName}"?`)}
+        message={
+          confirming === "no_answer"
+            ? t("يُنقل إلى No Answer 1 في Bitrix وتُرسل له رسالة واتساب الآن.", "It moves to No Answer 1 in Bitrix and gets the WhatsApp now.")
+            : t("يتغير في Bitrix، وتتفاعل الرحلة فورًا كما لو نقله المندوب (قد تُرسل رسائل).", "It changes in Bitrix and the journey reacts at once, as when a rep moves it (messages may go out).")
+        }
+        confirmLabel={t("تأكيد", "Confirm")}
+        loading={move.isPending || noAnswer.isPending}
+        onConfirm={() => (confirming === "no_answer" ? noAnswer.mutate() : move.mutate())}
+      />
+    </Card>
+  );
+}
+
+const KIND_LABELS: Record<string, { ar: string; en: string }> = {
+  lead: { ar: "رحلة العميل", en: "Lead journey" },
+  sequence: { ar: "تسلسل رسائل", en: "Message sequence" },
+  nurture: { ar: "رعاية", en: "Nurture" },
+  deal: { ar: "رحلة الصفقة", en: "Deal journey" },
+};
+
+/** Every automation of the lead with its live Temporal status; running ones can be stopped. */
+function AutomationsCard({ leadId, canStop }: { leadId: string; canStop: boolean }) {
+  const t = useT();
+  const lang = useLang();
+  const client = useQueryClient();
+  const [stopping, setStopping] = useState<string[] | null>(null);
+  const journey = useQuery({ queryKey: crmKeys.journey(leadId), queryFn: () => crm.leadJourney(leadId), refetchInterval: 30_000 });
+  const stages = useQuery({ queryKey: crmKeys.stages, queryFn: crm.stages, staleTime: 60_000 });
+  const statusName = (id: string) => stages.data?.find((row) => row.entity_type === "lead" && row.bitrix_stage_id === id)?.name ?? id;
+  const stop = useMutation({
+    mutationFn: (ids: string[]) => crm.stopJourney(leadId, ids),
+    onSuccess: (r) => {
+      setStopping(null);
+      toast.success(t(`أُوقفت ${r.stopped.length} أتمتة`, `Stopped ${r.stopped.length} automation(s)`));
+      window.setTimeout(() => void client.invalidateQueries({ queryKey: crmKeys.journey(leadId) }), 1500);
+    },
+  });
+  const rows: JourneyWorkflow[] = journey.data?.workflows ?? [];
+  const running = rows.filter((w) => w.temporal?.status === "running").map((w) => w.execution.workflow_id);
+  const waitingFor = (w: JourneyWorkflow) => {
+    const state = w.temporal?.state as Record<string, unknown> | null | undefined;
+    const na = state?.no_answer as { status?: string; move_to?: string; move_after_seconds?: number } | null | undefined;
+    if (na?.move_to) {
+      const name = statusName(na.move_to);
+      return t(`سلم «لم يرد»: ينتقل تلقائيًا إلى «${name}» إن لم يرد`, `No-answer ladder: moves to "${name}" if still no answer`);
+    }
+    return (state?.waiting_for as string | undefined) ?? (state?.step as string | undefined) ?? w.execution.current_step ?? "—";
+  };
+
+  return (
+    <Card
+      title={t("الأتمتة الآن", "Automations, live")}
+      className="b2b-section"
+      actions={canStop && running.length ? <Button kind="ghost" sm icon="x" label={t("إيقاف الكل", "Stop all")} onClick={() => setStopping(running)} /> : null}
+    >
+      <ErrorAlert error={journey.error ?? stop.error} />
+      {journey.isLoading ? (
+        <Loading />
+      ) : rows.length ? (
+        <div style={{ overflowX: "auto" }}>
+          <table className="ma-table">
+            <thead>
+              <tr><th>{t("النوع", "Kind")}</th><th>{t("الحالة الآن", "Live status")}</th><th>{t("ينتظر", "Waiting for")}</th><th /></tr>
+            </thead>
+            <tbody>
+              {rows.map((w) => (
+                <tr key={w.execution.workflow_id}>
+                  <td title={w.execution.workflow_id}>{KIND_LABELS[w.execution.kind]?.[lang] ?? w.execution.kind}</td>
+                  <td><StatusBadge status={w.temporal?.status ?? w.execution.status ?? "—"} /></td>
+                  <td className="b2b-mono">{waitingFor(w)}</td>
+                  <td>
+                    {canStop && w.temporal?.status === "running" ? (
+                      <Button kind="ghost" sm icon="x" label={t("إيقاف", "Stop")} onClick={() => setStopping([w.execution.workflow_id])} />
+                    ) : null}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <Empty text={t("لا توجد أتمتة لهذا العميل.", "No automations for this lead.")} />
+      )}
+      <ConfirmModal
+        open={stopping !== null}
+        onOpenChange={(open) => !open && setStopping(null)}
+        tone="danger"
+        title={t("إيقاف الأتمتة؟", "Stop these automations?")}
+        message={t(
+          "لن تُرسل رسائل أو مهام أو نقل تلقائي بعد الآن. سجل Bitrix لا يتغير، و«تنبيه الرحلة» يعيد تشغيلها دون تكرار ما أُرسل.",
+          "No more messages, tasks or automatic moves. The Bitrix record does not change; “Wake journey” starts it again without repeating what was sent.",
+        )}
+        confirmLabel={t("إيقاف", "Stop")}
+        loading={stop.isPending}
+        onConfirm={() => stopping && stop.mutate(stopping)}
+      />
+    </Card>
   );
 }

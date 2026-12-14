@@ -12,6 +12,7 @@ export const LEAD_STAGES: [string, L][] = [
   ["attended", { ar: "حضر الاجتماع", en: "Attended" }],
   ["qualified", { ar: "مؤهل", en: "Qualified" }],
   ["converted", { ar: "تحول لصفقة", en: "Converted" }],
+  ["no_answer", { ar: "لم يرد", en: "No answer" }],
   ["nurture", { ar: "رعاية", en: "Nurture" }],
   ["junk", { ar: "غير مناسب", en: "Junk" }],
 ];
@@ -114,8 +115,11 @@ export function runStatusBadge(status: string | null | undefined): BadgeDef | nu
       return { label: { ar: "فشل", en: "Failed" }, tone: "danger" };
     case "skipped":
       return { label: { ar: "تم التخطي", en: "Skipped" }, tone: "neutral" };
+    case "deleted":
+      return { label: { ar: "حُذف من Bitrix", en: "Deleted in Bitrix" }, tone: "neutral" };
     case "cancelled":
     case "canceled":
+    case "terminated":
     case "stopped":
       return { label: { ar: "أُوقف", en: "Stopped" }, tone: "neutral" };
     case "ignored":

@@ -137,6 +137,28 @@ export type InboundPage = Page<InboundEvent> & {
   last_24h: { source: string; status: string; count: number; last_received_at: string | null }[];
 };
 
+export type JourneyWorkflow = {
+  execution: { workflow_id: string; kind: string; status: string | null; stage?: string | null; current_step?: string | null; next_run_at?: string | null };
+  temporal: { workflow_id: string; status: string | null; state?: Record<string, unknown> | null } | null;
+};
+export type JourneyState = {
+  lead_id: string;
+  lead_status: string | null;
+  stage: string | null;
+  bitrix_lead_id: number | null;
+  bitrix_deal_id: number | null;
+  workflows: JourneyWorkflow[];
+};
+export type JourneyStop = { lead_id: string; stopped: string[]; not_running: string[] };
+export type MoveResult = { entity: "lead" | "deal"; id: string; from: string | null; to: string; to_name?: string; changed: boolean; detail?: string; woke?: string | null };
+export type LeadSync = {
+  checked: number;
+  deleted: number;
+  updated: number;
+  errors: number;
+  deleted_leads: { lead_id: string; bitrix_lead_id: number | null; name: string | null }[];
+};
+
 export type StageMapRow = {
   entity_type: "lead" | "deal";
   bitrix_stage_id: string;
@@ -278,6 +300,16 @@ export const crm = {
   lead: (leadId: string) => apiGet<LeadDetail>(`${C}/leads/{lead_id}`, { path: { lead_id: leadId } }),
   leadTags: (leadId: string) => apiGet<unknown>(`${C}/leads/{lead_id}/tags`, { path: { lead_id: leadId } }),
   wakeLead: (leadId: string) => apiPost<{ workflow_id: string }>(`${C}/leads/{lead_id}/wake`, { path: { lead_id: leadId } }),
+  /** Re-read every open lead from Bitrix: deleted there → hidden here, edits copied. */
+  syncLeads: () => apiPost<LeadSync>(`${C}/leads/sync`),
+  leadJourney: (leadId: string) => apiGet<JourneyState>(`${C}/leads/{lead_id}/journey`, { path: { lead_id: leadId } }),
+  stopJourney: (leadId: string, workflowIds?: string[]) =>
+    apiPost<JourneyStop>(`${C}/leads/{lead_id}/journey/stop`, { path: { lead_id: leadId }, body: { workflow_ids: workflowIds ?? null } }),
+  /** Move a Sales Academy lead/deal in Bitrix; the journey reacts at once. */
+  moveRecord: (entity: "lead" | "deal", id: string | number, statusId: string) =>
+    apiPost<MoveResult>(`${C}/bitrix/{entity}/{entity_id}/move`, { path: { entity, entity_id: String(id) }, body: { status_id: statusId } }),
+  markNoAnswer: (bitrixLeadId: string | number) =>
+    apiPost<MoveResult>(`${C}/bitrix/lead/{entity_id}/no-answer`, { path: { entity_id: String(bitrixLeadId) } }),
   deals: (query: Record<string, string | number | undefined>) => apiGet<Page<Deal>>(`${C}/deals`, { query }),
   steps: (query: Record<string, string | number | undefined>) => apiGet<Page<StepFeedItem>>(`${C}/steps`, { query }),
   inbound: (query: Record<string, string | number | undefined>) => apiGet<InboundPage>(`${C}/inbound-events`, { query }),
@@ -333,6 +365,7 @@ export const crmKeys = {
   stageCounts: ["crm", "stage-counts"] as const,
   leads: ["crm", "leads"] as const,
   lead: (id: string) => ["crm", "lead", id] as const,
+  journey: (id: string) => ["crm", "lead", id, "journey"] as const,
   deals: ["crm", "deals"] as const,
   steps: ["crm", "steps"] as const,
   inbound: ["crm", "inbound"] as const,
