@@ -22,6 +22,7 @@ export default function LeadDetailPage() {
   const canWrite = useCan("pipeline.act");
 
   const detail = useQuery({ queryKey: crmKeys.lead(leadId), queryFn: () => crm.lead(leadId), enabled: Boolean(leadId) });
+  const stageRows = useQuery({ queryKey: crmKeys.stages, queryFn: crm.stages, staleTime: 60_000 });
   const deleted = detail.data?.lead.status === "deleted";
   const wake = useMutation({
     mutationFn: () => crm.wakeLead(leadId),
@@ -42,7 +43,10 @@ export default function LeadDetailPage() {
         back={{ href: "/pipeline", label: t("مسار العملاء", "Pipeline") }}
         title={lead.company || lead.full_name || lead.email || lead.lead_id}
         status={<StatusBadge status={lead.status} />}
-        sub={stageLabel(lead.stage, lang)}
+        sub={[
+          stageRows.data?.find((row) => row.entity_type === "lead" && row.bitrix_stage_id === lead.bitrix_status_id)?.name ?? lead.bitrix_status_id,
+          stageLabel(lead.stage, lang),
+        ].filter(Boolean).join(" · ")}
         actions={canWrite && !deleted ? <Button kind="primary" icon="refresh" label={t("تنبيه الرحلة", "Wake journey")} disabled={wake.isPending} onClick={() => wake.mutate()} /> : null}
       />
       <ErrorAlert error={wake.error} />

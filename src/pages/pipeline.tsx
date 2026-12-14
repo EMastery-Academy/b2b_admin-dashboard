@@ -5,7 +5,7 @@ import { PagedList, type QuickQueryGroup } from "@/components/ui/paged-list";
 import { Button, ErrorAlert, PageHead } from "@/components/ui/kit";
 import { toast } from "@/components/ui/toast";
 import { useCan } from "@/lib/auth/store";
-import { crm, crmKeys, type Lead } from "@/lib/api/crm";
+import { crm, crmKeys, type Lead, type StageMapRow } from "@/lib/api/crm";
 import { formatDate } from "@/lib/format";
 import { useLang, useT } from "@/lib/i18n";
 import { FUNNEL_LABELS, LEAD_SOURCES, LEAD_STAGES, STATUS_FILTER, runStatusBadge, sourceLabel, stageLabel } from "@/features/crm/labels";
@@ -31,6 +31,18 @@ function leadQuery(params: { query?: string; offset: number; limit: number; filt
   return { q: params.query, offset: params.offset, limit: params.limit, ...params.filters };
 }
 
+const BOARD_PAGE = 200; // the API's max page
+
+/** Every lead matching the board's filters, in as few requests as possible (pages of 200). */
+async function allLeads(query: Record<string, string | number | undefined>): Promise<Lead[]> {
+  const items: Lead[] = [];
+  for (let offset = 0; ; offset += BOARD_PAGE) {
+    const page = await crm.leads({ ...query, offset, limit: BOARD_PAGE });
+    items.push(...page.items);
+    if (!page.items.length || items.length >= page.total) return items;
+  }
+}
+
 export default function PipelinePage() {
   const t = useT();
   const lang = useLang();
@@ -38,8 +50,20 @@ export default function PipelinePage() {
   const client = useQueryClient();
   const canAct = useCan("pipeline.act");
   const facets = useQuery({ queryKey: crmKeys.leadFacets, queryFn: crm.leadFacets, staleTime: 30_000 });
+  const stages = useQuery({ queryKey: crmKeys.stages, queryFn: crm.stages, staleTime: 60_000 });
+  /** Bitrix lead statuses in Bitrix order. Junk-type ones (Junk, Wrong number, B2C, Archive) stay off the board;
+   *  «متردد / Nurturing» sits in Bitrix's failure group (sorted after Good Lead) but is a live step, so it stays. */
+  const leadStatuses: StageMapRow[] = (stages.data ?? [])
+    .filter((row) => row.entity_type === "lead")
+    .sort((a, b) => a.sort_order - b.sort_order);
+  const boardStatuses = leadStatuses.filter((row) => row.semantics !== "F" || (row.semantic_key !== null && row.semantic_key !== "junk"));
+  const statusName = (id: string | null | undefined) => leadStatuses.find((row) => row.bitrix_stage_id === id)?.name ?? id ?? "—";
   const sync = useMutation({
-    mutationFn: crm.syncLeads,
+    // Stages first (new or deleted statuses in Bitrix), then every lead (deletes, edits, current status).
+    mutationFn: async () => {
+      await crm.syncStages();
+      return crm.syncLeads();
+    },
     onSuccess: (r) => {
       toast.success(
         t(
@@ -47,6 +71,7 @@ export default function PipelinePage() {
           `Synced with Bitrix: ${r.checked} checked, ${r.deleted} deleted, ${r.updated} updated`,
         ),
       );
+      void client.invalidateQueries({ queryKey: crmKeys.stages });
       void client.invalidateQueries({ queryKey: crmKeys.leads });
       void client.invalidateQueries({ queryKey: crmKeys.leadFacets });
     },
@@ -84,7 +109,10 @@ export default function PipelinePage() {
     <>
       <PageHead
         title={t("مسار العملاء", "Pipeline")}
-        sub={t("المرحلة من Bitrix؛ الرحلة تتبعها تلقائيًا. العملاء المحذوفون من Bitrix لا يظهرون هنا", "Stages come from Bitrix; the journey follows them. Leads deleted in Bitrix are left out")}
+        sub={t(
+          "الأعمدة هي مراحل Bitrix نفسها. انقل البطاقة لتنقل العميل في Bitrix، والرحلة تتبعها. العملاء المحذوفون من Bitrix لا يظهرون هنا",
+          "Columns are the Bitrix stages themselves. Move a card to move the lead in Bitrix; the journey follows. Leads deleted in Bitrix are left out",
+        )}
         actions={
           canAct ? (
             <Button
@@ -103,7 +131,8 @@ export default function PipelinePage() {
         searchPlaceholder={t("شركة، اسم، بريد، هاتف أو رقم Bitrix", "Company, name, email, phone or Bitrix id")}
         refreshOnFocus
         filters={[
-          { key: "stage", label: t("المرحلة", "Stage"), options: LEAD_STAGES.map(([v, l]) => ({ value: v, label: l[lang] })) },
+          { key: "bitrix_status", label: t("مرحلة Bitrix", "Bitrix stage"), options: leadStatuses.map((row) => ({ value: row.bitrix_stage_id, label: row.name ?? row.bitrix_stage_id })) },
+          { key: "stage", label: t("نوع المرحلة", "Stage group"), options: LEAD_STAGES.map(([v, l]) => ({ value: v, label: l[lang] })) },
           { key: "source", label: t("المصدر", "Source"), options: LEAD_SOURCES.map(([v, l]) => ({ value: v, label: l[lang] })) },
           { key: "status", label: t("حالة الرحلة", "Journey status"), options: [...STATUS_FILTER(t), { value: "deleted", label: t("محذوف من Bitrix", "Deleted in Bitrix") }] },
           { key: "funnel", label: t("أين وصل", "Where they are"), options: FUNNEL_QUERIES.map(([v, l]) => ({ value: v, label: l[lang] })) },
@@ -113,13 +142,29 @@ export default function PipelinePage() {
         ]}
         quickQueries={quickQueries}
         board={{
-          stageFilterKey: "stage",
-          columns: LEAD_STAGES.filter(([v]) => v !== "junk").map(([v, l]) => ({ value: v, label: l[lang] })),
+          stageFilterKey: "bitrix_status",
+          // One shared request for all columns (deduped while fresh): one per column would spend the
+          // API's hourly budget with ~15 columns refreshing every 30 s.
+          fetchColumn: async (p) => {
+            const { bitrix_status: column, ...filters } = p.filters;
+            const query = { q: p.query, ...filters };
+            const rows = await client.fetchQuery({
+              queryKey: [...crmKeys.leads, "board-all", query],
+              queryFn: () => allLeads(query),
+              staleTime: 20_000,
+            });
+            const inColumn = rows.filter((l) => (l.bitrix_status_id ?? "") === column);
+            return { items: inColumn.slice(p.offset, p.offset + p.limit), total: inColumn.length, offset: p.offset, limit: p.limit };
+          },
+          columns: boardStatuses.map((row) => ({ value: row.bitrix_stage_id, label: row.name ?? row.bitrix_stage_id })),
           getId: (l) => l.lead_id,
-          getStage: (l) => l.stage ?? "new",
-          canMove: false,
-          move: () => Promise.reject(new Error(t("غيّر المرحلة من Bitrix", "Change the stage in Bitrix"))),
-          invalidateKeys: [crmKeys.leads],
+          getStage: (l) => l.bitrix_status_id ?? "",
+          canMove: canAct,
+          move: (l, to) =>
+            l.bitrix_lead_id
+              ? crm.moveRecord("lead", l.bitrix_lead_id, to)
+              : Promise.reject(new Error(t("هذا العميل ليس في Bitrix بعد", "This lead is not in Bitrix yet"))),
+          invalidateKeys: [crmKeys.leads, crmKeys.leadFacets],
           renderCard: (l) => (
             <Link to={`/pipeline/${l.lead_id}`} className="ma-board-card__link" style={{ display: "grid", gap: 4, color: "inherit", textDecoration: "none" }}>
               <strong>{name(l)}</strong>
@@ -134,7 +179,8 @@ export default function PipelinePage() {
           { key: "company", header: t("العميل", "Lead"), cell: (l) => <Link to={`/pipeline/${l.lead_id}`}>{name(l)}</Link>, exportValue: name },
           { key: "full_name", header: t("الاسم", "Name"), cell: (l) => l.full_name ?? "—" },
           { key: "email", header: t("البريد", "Email"), cell: (l) => <span className="b2b-mono">{l.email ?? "—"}</span>, exportValue: (l) => l.email },
-          { key: "stage", header: t("المرحلة", "Stage"), cell: (l) => stageLabel(l.stage, lang), exportValue: (l) => stageLabel(l.stage, lang) },
+          { key: "bitrix_status", header: t("مرحلة Bitrix", "Bitrix stage"), cell: (l) => statusName(l.bitrix_status_id), exportValue: (l) => statusName(l.bitrix_status_id) },
+          { key: "stage", header: t("نوع المرحلة", "Stage group"), cell: (l) => stageLabel(l.stage, lang), exportValue: (l) => stageLabel(l.stage, lang) },
           { key: "status", header: t("الرحلة", "Journey"), cell: (l) => <StatusBadge status={l.status} />, exportValue: (l) => l.status },
           { key: "segments", header: t("الشريحة", "Segment"), cell: (l) => <SegmentChips codes={l.segments} />, exportValue: (l) => (l.segments ?? []).map((c) => segmentText(c, lang)).join("، ") },
           { key: "answers", header: t("إجابات الحجز", "Booking answers"), cell: (l) => <TagChips tags={(l.segment_tags ?? []).filter((x) => ["time", "plan", "role", "sector"].includes(x.split(":")[0]))} showGroup={false} max={3} />, exportValue: (l) => (l.segment_tags ?? []).map((x) => tagText(x, lang)).join("، ") },
