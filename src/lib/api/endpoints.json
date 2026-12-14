@@ -389,6 +389,116 @@
     {
       "method": "GET",
       "path": "admin/crm/pages/candidates"
+    },
+    {
+      "method": "GET",
+      "path": "admin/ai/connection",
+      "only": "b2b"
+    },
+    {
+      "method": "GET",
+      "path": "admin/ai/tokens",
+      "only": "b2b"
+    },
+    {
+      "method": "POST",
+      "path": "admin/ai/tokens",
+      "only": "b2b"
+    },
+    {
+      "method": "DELETE",
+      "path": "admin/ai/tokens/{token_id}",
+      "only": "b2b"
+    },
+    {
+      "method": "GET",
+      "path": "admin/ai/oauth/grants",
+      "only": "b2b"
+    },
+    {
+      "method": "DELETE",
+      "path": "admin/ai/oauth/grants/{grant_id}",
+      "only": "b2b"
+    },
+    {
+      "method": "GET",
+      "path": "admin/ai/oauth/requests/{request_id}",
+      "only": "b2b"
+    },
+    {
+      "method": "POST",
+      "path": "admin/ai/oauth/requests/{request_id}/approve",
+      "only": "b2b"
+    },
+    {
+      "method": "POST",
+      "path": "admin/ai/oauth/requests/{request_id}/deny",
+      "only": "b2b"
+    },
+    {
+      "method": "GET",
+      "path": "admin/crm/inbound-sources",
+      "only": "b2b"
+    },
+    {
+      "method": "GET",
+      "path": "admin/crm/inbound-events/{event_id}",
+      "only": "b2b"
+    },
+    {
+      "method": "POST",
+      "path": "admin/crm/inbound-events/{event_id}/replay",
+      "only": "b2b"
+    },
+    {
+      "method": "GET",
+      "path": "admin/platform/outbox",
+      "only": "b2b"
+    },
+    {
+      "method": "POST",
+      "path": "admin/platform/outbox/{outbox_id}/retry",
+      "only": "b2b"
+    },
+    {
+      "method": "GET",
+      "path": "admin/platform/webhooks/events",
+      "only": "b2b"
+    },
+    {
+      "method": "GET",
+      "path": "admin/platform/webhooks",
+      "only": "b2b"
+    },
+    {
+      "method": "POST",
+      "path": "admin/platform/webhooks",
+      "only": "b2b"
+    },
+    {
+      "method": "PATCH",
+      "path": "admin/platform/webhooks/{subscription_id}",
+      "only": "b2b"
+    },
+    {
+      "method": "DELETE",
+      "path": "admin/platform/webhooks/{subscription_id}",
+      "only": "b2b"
+    },
+    {
+      "method": "POST",
+      "path": "admin/platform/webhooks/{subscription_id}/rotate",
+      "only": "b2b"
+    },
+    {
+      "method": "POST",
+      "path": "admin/platform/webhooks/{subscription_id}/test",
+      "only": "b2b"
+    },
+    {
+      "method": "GET",
+      "path": "admin/platform/webhooks/deliveries",
+      "only": "b2b"
     }
   ]
 }

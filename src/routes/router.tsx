@@ -30,7 +30,11 @@ const PAGES: Record<string, ReturnType<typeof lazy>> = {
   settings: lazy(() => import("@/pages/settings")),
   site: lazy(() => import("@/pages/site")),
   team: lazy(() => import("@/pages/team")),
+  ai: lazy(() => import("@/pages/ai-access")),
+  webhooks: lazy(() => import("@/pages/webhooks")),
 };
+
+const OAuthConsent = lazy(() => import("@/pages/oauth-consent"));
 
 function page(element: ReactNode) {
   return <Suspense fallback={<Loading />}>{element}</Suspense>;
@@ -41,6 +45,15 @@ const PLACEHOLDERS: string[] = [];
 
 export const ROUTER = createBrowserRouter([
   { path: "/login", element: <LoginPage /> },
+  {
+    // AI apps' OAuth consent (claude.ai, ChatGPT…): signed in, outside the shell.
+    path: "/oauth/consent",
+    element: (
+      <RequireAdmin>
+        {page(<OAuthConsent />)}
+      </RequireAdmin>
+    ),
+  },
   {
     path: "/",
     element: (

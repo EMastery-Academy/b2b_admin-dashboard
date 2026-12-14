@@ -8,6 +8,7 @@ import { crm, crmKeys, type InboundEvent, type InboundPage, type Json } from "@/
 import { useAuth, useCan } from "@/lib/auth/store";
 import { formatDateTime, formatNumber } from "@/lib/format";
 import { useT } from "@/lib/i18n";
+import { webhooks } from "@/lib/api/webhooks";
 import { JsonView, KeyValues, StatusBadge } from "@/features/crm/ui";
 
 type Pending = { kind: "setup" | "ac" | "reconcile"; preview?: Json };
@@ -17,6 +18,15 @@ export default function IntegrationsPage() {
   const client = useQueryClient();
   const kind = useAuth((s) => s.kind) ?? "prod";
   const canManage = useCan("integrations.manage");
+  // Replaying a CRM webhook exists on b2b_backend only (webhooks hub); AC signals are never replayed.
+  const canReplay = useCan("webhooks.manage") && kind === "b2b";
+  const replay = useMutation({
+    mutationFn: (id: string) => webhooks.replay(id),
+    onSuccess: () => {
+      setResult({ title: t("أُعيد الحدث للطابور", "Event queued again"), data: { note: t("تُعاد معالجته خلال دقيقتين.", "It is routed again within a couple of minutes.") } });
+      void client.invalidateQueries({ queryKey: crmKeys.inbound });
+    },
+  });
   const [result, setResult] = useState<{ title: string; data: Json } | null>(null);
   const [pending, setPending] = useState<Pending | null>(null);
   const [health, setHealth] = useState<InboundPage["last_24h"]>([]);
@@ -54,7 +64,7 @@ export default function IntegrationsPage() {
           ) : null
         }
       />
-      <ErrorAlert error={run.error} />
+      <ErrorAlert error={run.error ?? replay.error} />
       {result ? (
         <Alert kind="success" title={result.title}>
           <JsonView value={result.data} />
@@ -112,6 +122,17 @@ export default function IntegrationsPage() {
             { key: "status", header: t("الحالة", "Status"), cell: (e) => <StatusBadge status={e.status} />, exportValue: (e) => e.status },
             { key: "attempts", header: t("المحاولات", "Attempts"), align: "end", cell: (e) => e.attempts },
             { key: "error", header: t("الخطأ", "Error"), cell: (e) => (e.error ? <span style={{ color: "var(--danger)" }}>{e.error}</span> : "—") },
+            ...(canReplay
+              ? [{
+                  key: "replay",
+                  header: "",
+                  cell: (e: InboundEvent) =>
+                    e.source !== "activecampaign" ? (
+                      <Button kind="ghost" sm icon="refresh" label={t("إعادة المعالجة", "Replay")} disabled={replay.isPending} onClick={() => replay.mutate(e.event_id)} />
+                    ) : null,
+                  exportValue: () => "",
+                }]
+              : []),
           ]}
           exportConfig={{ filename: "inbound-events", title: t("أحداث الـ webhooks", "Inbound events"), fetchSize: 200 }}
           empty={t("لا أحداث.", "No events.")}

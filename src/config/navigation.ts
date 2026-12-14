@@ -86,6 +86,8 @@ export const navigation: NavModule[] = [
           { href: "/settings", title: { ar: "مفاتيح التشغيل", en: "Runtime switches" }, capability: "settings.view" },
           { href: "/site", title: { ar: "صفحة الهبوط", en: "Landing site" }, capability: "site.view" },
           { href: "/team", title: { ar: "الفريق", en: "Team" }, capability: "team.manage" },
+          { href: "/ai", title: { ar: "وصول الذكاء الاصطناعي", en: "AI access" }, capability: "ai.use" },
+          { href: "/webhooks", title: { ar: "الويب هوكس", en: "Webhooks" }, capability: "webhooks.view" },
         ],
       },
     ],

@@ -30,7 +30,10 @@ export type Capability =
   | "catalog.view"
   | "catalog.edit"
   | "team.manage"
-  | "audit.view";
+  | "audit.view"
+  | "ai.use"
+  | "webhooks.view"
+  | "webhooks.manage";
 
 const MKT_R = ["admin:marketing:read", "admin:marketing:write"];
 const MKT_W = ["admin:marketing:write"];
@@ -48,7 +51,7 @@ const MATRIX: Record<Capability, Record<BackendKind, string[]>> = {
   "flows.view": { prod: MKT_R, b2b: ["marketing:read", "sales:read"] },
   "flows.edit": { prod: MKT_W, b2b: ["marketing:write"] },
   "flows.publish": { prod: MKT_W, b2b: ["marketing:write"] },
-  "campaigns.send": { prod: MKT_W, b2b: ["sales:write"] },
+  "campaigns.send": { prod: MKT_W, b2b: ["sales:write", "campaigns:send"] },
   "forms.view": { prod: MKT_R, b2b: ["sales:read"] },
   "messaging.view": { prod: MKT_R, b2b: ["sales:read", "messaging:read"] },
   "messaging.manage": { prod: MKT_W, b2b: ["sales:write", "messaging:write"] },
@@ -62,6 +65,11 @@ const MATRIX: Record<Capability, Record<BackendKind, string[]>> = {
   "catalog.edit": { prod: MKT_W, b2b: ["catalog:write"] },
   "team.manage": { prod: [], b2b: ["identity:admin"] },
   "audit.view": { prod: ["admin:audit:read"], b2b: ["audit:read", "identity:admin"] },
+  // AI access (MCP connectors and tokens) exists on b2b_backend only; B2C has its own in the B2C admin.
+  "ai.use": { prod: [], b2b: ["ai:use"] },
+  // Webhooks hub (receivers, replay, outbox, outbound subscriptions): b2b_backend only.
+  "webhooks.view": { prod: [], b2b: ["webhooks:read", "webhooks:manage"] },
+  "webhooks.manage": { prod: [], b2b: ["webhooks:manage"] },
 };
 
 /** `*` grants all; `area:*` (or `admin:area:*`) grants every action of that area; otherwise exact. */

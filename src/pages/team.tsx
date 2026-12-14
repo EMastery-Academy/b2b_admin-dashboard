@@ -32,6 +32,15 @@ const SCOPE_LABEL: Record<string, L> = {
   "identity:admin": { ar: "إدارة الفريق ومفاتيح API", en: "Manage the team and API keys" },
   "audit:read": { ar: "عرض سجل التغييرات", en: "See the audit log" },
   "sales:intake": { ar: "استقبال العملاء من النماذج (للأنظمة فقط)", en: "Lead intake from forms (machines only)" },
+  "ai:use": { ar: "ربط Claude وChatGPT بالعمليات", en: "Connect Claude and ChatGPT to operations" },
+  "ai:full_access": { ar: "منح الذكاء الاصطناعي وصولًا كاملًا", en: "Give AI apps full access" },
+  "ai:no_expiry": { ar: "اتصالات ذكاء اصطناعي بلا تاريخ انتهاء", en: "AI connections with no end date" },
+  "crm:read": { ar: "عرض سجلات Bitrix (عملاء، صفقات، جهات اتصال)", en: "See Bitrix records (leads, deals, contacts)" },
+  "crm:write": { ar: "إضافة ملاحظات ومهام في Bitrix", en: "Add notes and tasks in Bitrix" },
+  "campaigns:send": { ar: "إرسال بريد جماعي لشريحة", en: "Send bulk email to a segment" },
+  "flows:publish": { ar: "نشر الأتمتة على العملاء", en: "Publish automations to real leads" },
+  "webhooks:read": { ar: "عرض الويب هوكس الواردة والصادرة", en: "See inbound and outbound webhooks" },
+  "webhooks:manage": { ar: "إدارة الويب هوكس (إعادة، تدوير، اشتراكات)", en: "Manage webhooks (replay, rotate, subscriptions)" },
 };
 
 /** Machine-only scopes are offered for API keys, never for people. */
