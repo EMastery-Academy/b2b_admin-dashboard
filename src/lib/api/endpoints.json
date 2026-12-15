@@ -392,6 +392,76 @@
     },
     {
       "method": "GET",
+      "path": "admin/crm/pages/{page_hash}/config",
+      "only": "b2b"
+    },
+    {
+      "method": "PATCH",
+      "path": "admin/crm/pages/{page_hash}/config",
+      "only": "b2b"
+    },
+    {
+      "method": "POST",
+      "path": "admin/crm/pages/{page_hash}/form/reset",
+      "only": "b2b"
+    },
+    {
+      "method": "GET",
+      "path": "admin/crm/pages/{page_hash}/needs",
+      "only": "b2b"
+    },
+    {
+      "method": "GET",
+      "path": "admin/crm/pages/{page_hash}/needs/export",
+      "only": "b2b"
+    },
+    {
+      "method": "POST",
+      "path": "admin/crm/pages/{page_hash}/needs/reopen",
+      "only": "b2b"
+    },
+    {
+      "method": "GET",
+      "path": "admin/crm/brands",
+      "only": "b2b"
+    },
+    {
+      "method": "GET",
+      "path": "admin/crm/brands/{brand_id}",
+      "only": "b2b"
+    },
+    {
+      "method": "PUT",
+      "path": "admin/crm/brands/{brand_id}",
+      "only": "b2b"
+    },
+    {
+      "method": "PUT",
+      "path": "admin/crm/brands/{brand_id}/logo",
+      "only": "b2b"
+    },
+    {
+      "method": "DELETE",
+      "path": "admin/crm/brands/{brand_id}/logo",
+      "only": "b2b"
+    },
+    {
+      "method": "GET",
+      "path": "admin/crm/needs/template",
+      "only": "b2b"
+    },
+    {
+      "method": "PUT",
+      "path": "admin/crm/needs/template",
+      "only": "b2b"
+    },
+    {
+      "method": "DELETE",
+      "path": "admin/crm/needs/template",
+      "only": "b2b"
+    },
+    {
+      "method": "GET",
       "path": "admin/ai/connection",
       "only": "b2b"
     },

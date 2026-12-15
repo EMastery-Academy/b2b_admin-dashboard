@@ -1,4 +1,4 @@
-import { apiGet, apiPost, apiPut } from "@/lib/api/client";
+import { apiDelete, apiGet, apiPatch, apiPost, apiPut, apiRaw } from "@/lib/api/client";
 import type { PageResult } from "@/components/ui/paged-list";
 
 /**
@@ -243,16 +243,22 @@ export type PageCandidate = {
 };
 
 export type PageCandidates = {
-  kind: "offer" | "onboarding";
+  kind: PageKind;
   stages: { id: string; name: string }[];
   items: PageCandidate[];
   /** True until the cutover: B2C creates pages, this backend only mirrors them. */
   read_only?: boolean;
 };
 
+export type PageKind = "offer" | "onboarding" | "needs";
+
+/** Needs pages: where the company is with the form. */
+export type NeedsStatus = { status: "new" | "draft" | "submitted"; progress_pct: number; submitted_at: string | null; updated_at: string | null };
+
 export type CompanyPage = {
   page_hash: string;
-  kind: "offer" | "onboarding";
+  kind: PageKind;
+  needs?: NeedsStatus;
   bitrix_deal_id: number | null;
   lead_id: string | null;
   company: string | null;
@@ -282,6 +288,95 @@ export type FormSubmission = {
   created_at: string;
   [key: string]: unknown;
 };
+
+// ------------------------------------------------------------------ needs pages (TNA form + brand)
+
+export type NeedsOption = { value: string; label: string; hint?: string };
+export type NeedsRow = { id: string; label: string; hint?: string; group?: string; mastery?: boolean };
+export type NeedsQuestion = {
+  id: string;
+  type: string;
+  code?: string;
+  label: string;
+  hint?: string;
+  placeholder?: string;
+  required?: boolean;
+  optional_badge?: boolean;
+  hidden?: boolean;
+  half?: boolean;
+  options?: NeedsOption[];
+  rows?: NeedsRow[];
+  other?: boolean;
+  show_if?: { q: string; in: string[] } | null;
+  [key: string]: unknown;
+};
+export type NeedsStep = { id: string; section: string; section_title?: string; title: string; subtitle?: string; hidden?: boolean; questions: NeedsQuestion[]; [key: string]: unknown };
+export type NeedsDoc = { schema_version: number; steps: NeedsStep[]; [key: string]: unknown };
+export type NeedsCopy = { hero_title: string; hero_subtitle: string; intro: string; estimated_minutes: string; privacy: string; thanks_title: string; thanks: string };
+export type PageRep = { name?: string | null; title?: string | null; phone?: string | null; whatsapp?: string | null; email?: string | null };
+
+export type CompanyBrand = {
+  brand_id: string;
+  company: string;
+  slug: string;
+  website: string | null;
+  primary: string | null;
+  accent: string | null;
+  ink: string | null;
+  font: string;
+  logo_url: string | null;
+  revision: number;
+  updated_at: string | null;
+  contrast?: { primary_on_white: number | null; ink_on_white: number | null };
+};
+
+export type PageConfig = {
+  hash: string;
+  kind: PageKind;
+  company: string | null;
+  slug: string | null;
+  bitrix_deal_id: number | null;
+  url: string | null;
+  revision: number;
+  revoked_at: string | null;
+  views: number | null;
+  rep: PageRep;
+  brand: CompanyBrand | null;
+  needs: { form: NeedsDoc; copy: NeedsCopy } | null;
+  fonts: string[];
+};
+
+export type PageConfigPatch = {
+  base_revision: number;
+  company?: string;
+  slug?: string;
+  copy?: Partial<NeedsCopy>;
+  form?: NeedsDoc;
+  rep?: PageRep;
+  brand_id?: string;
+};
+
+export type BrandPatch = { base_revision: number; company?: string; website?: string | null; primary?: string | null; accent?: string | null; ink?: string | null; font?: string };
+
+export type NeedsAnswers = {
+  hash: string;
+  company: string | null;
+  status: "new" | "draft" | "submitted";
+  progress_pct: number;
+  current_step: string | null;
+  submitted_at: string | null;
+  updated_at: string | null;
+  respondent_name: string | null;
+  respondent_email: string | null;
+  steps: { id: string; title: string; answered: number; total: number }[];
+  sections: { section: string; title: string; items: { label: string; value: string }[] }[];
+  answers: Record<string, unknown>;
+};
+
+export type NeedsTemplate = { doc: NeedsDoc; revision: number; custom: boolean; updated_at: string | null; updated_by: string | null };
+
+/** 409/422 bodies from the needs endpoints: `{code, errors?: [{path, message}], current_revision?}`. */
+export type NeedsIssue = { path: string; message: string };
 
 /** Loose JSON from status/catalog endpoints rendered as key/value lists. */
 export type Json = Record<string, unknown>;
@@ -343,8 +438,24 @@ export const crm = {
   webinar: (body: Json) => apiPost<Json>(`${C}/campaigns/webinar`, { body }),
 
   pages: (limit = 200) => apiGet<CompanyPage[] | Json>(`${C}/pages`, { query: { limit } }),
-  pageCandidates: (kind: "offer" | "onboarding", q?: string) => apiGet<PageCandidates>(`${C}/pages/candidates`, { query: { kind, q } }),
-  createPage: (bitrix_deal_id: number, kind: "offer" | "onboarding") => apiPost<Json>(`${C}/pages`, { body: { bitrix_deal_id, kind } }),
+  pageCandidates: (kind: PageKind, q?: string) => apiGet<PageCandidates>(`${C}/pages/candidates`, { query: { kind, q } }),
+  createPage: (bitrix_deal_id: number | null, kind: PageKind, extra: { company?: string; slug?: string } = {}) =>
+    apiPost<Json>(`${C}/pages`, { body: { bitrix_deal_id, kind, ...extra } }),
+  pageConfig: (hash: string) => apiGet<PageConfig>(`${C}/pages/{page_hash}/config`, { path: { page_hash: hash } }),
+  savePageConfig: (hash: string, patch: PageConfigPatch) => apiPatch<PageConfig>(`${C}/pages/{page_hash}/config`, { path: { page_hash: hash }, body: patch }),
+  resetPageForm: (hash: string, base_revision: number) => apiPost<PageConfig>(`${C}/pages/{page_hash}/form/reset`, { path: { page_hash: hash }, body: { base_revision } }),
+  needsAnswers: (hash: string) => apiGet<NeedsAnswers>(`${C}/pages/{page_hash}/needs`, { path: { page_hash: hash } }),
+  needsExport: (hash: string) => apiRaw("GET", `${C}/pages/{page_hash}/needs/export`, { path: { page_hash: hash } }).then((r) => r.blob()),
+  reopenNeeds: (hash: string) => apiPost<Json>(`${C}/pages/{page_hash}/needs/reopen`, { path: { page_hash: hash } }),
+  brands: () => apiGet<{ items: CompanyBrand[]; fonts: string[] }>(`${C}/brands`),
+  brand: (id: string) => apiGet<CompanyBrand>(`${C}/brands/{brand_id}`, { path: { brand_id: id } }),
+  saveBrand: (id: string, patch: BrandPatch) => apiPut<CompanyBrand>(`${C}/brands/{brand_id}`, { path: { brand_id: id }, body: patch }),
+  uploadBrandLogo: (id: string, file: Blob) =>
+    apiPut<CompanyBrand>(`${C}/brands/{brand_id}/logo`, { path: { brand_id: id }, body: file, headers: { "Content-Type": file.type || "application/octet-stream" } }),
+  deleteBrandLogo: (id: string) => apiDelete<CompanyBrand>(`${C}/brands/{brand_id}/logo`, { path: { brand_id: id } }),
+  needsTemplate: () => apiGet<NeedsTemplate>(`${C}/needs/template`),
+  saveNeedsTemplate: (doc: NeedsDoc, base_revision: number) => apiPut<NeedsTemplate>(`${C}/needs/template`, { body: { doc, base_revision } }),
+  resetNeedsTemplate: () => apiDelete<NeedsTemplate>(`${C}/needs/template`),
   revokePage: (hash: string) => apiPost<Json>(`${C}/pages/{page_hash}/revoke`, { path: { page_hash: hash } }),
 
   // marketing
@@ -382,6 +493,10 @@ export const crmKeys = {
   formSubmissions: ["crm", "form-submissions"] as const,
   pages: ["crm", "pages"] as const,
   pageCandidates: (kind: string, q: string) => ["crm", "page-candidates", kind, q] as const,
+  pageConfig: (hash: string) => ["crm", "page-config", hash] as const,
+  needsAnswers: (hash: string) => ["crm", "needs-answers", hash] as const,
+  brands: ["crm", "brands"] as const,
+  needsTemplate: ["crm", "needs-template"] as const,
   leadFacets: ["crm", "lead-facets"] as const,
   marketingStats: (range: Range) => ["crm", "marketing-stats", range] as const,
   contacts: ["crm", "contacts"] as const,

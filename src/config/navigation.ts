@@ -27,7 +27,10 @@ export const navigation: NavModule[] = [
       },
       {
         title: { ar: "صفحات العملاء", en: "Customer pages" },
-        items: [{ href: "/pages", title: { ar: "عروض الأسعار والتهيئة", en: "Offers & onboarding" }, capability: "pages.view" }],
+        items: [
+          { href: "/pages", title: { ar: "العروض والتهيئة وتحليل الاحتياج", en: "Offers, onboarding & needs" }, capability: "pages.view" },
+          { href: "/pages/template", title: { ar: "قالب نموذج الاحتياج", en: "Needs form template" }, capability: "pages.view" },
+        ],
       },
     ],
   },

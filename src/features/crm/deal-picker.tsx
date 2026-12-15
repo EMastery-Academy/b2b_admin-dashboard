@@ -1,21 +1,23 @@
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { Badge, Button, Card, Empty, ErrorAlert, Field, Loading } from "@/components/ui/kit";
 import { ConfirmModal } from "@/components/ui/confirm-modal";
 import { SearchBox } from "@/components/ui/paged-list";
 import { toast } from "@/components/ui/toast";
-import { crm, crmKeys, type PageCandidate } from "@/lib/api/crm";
+import { crm, crmKeys, type PageCandidate, type PageKind } from "@/lib/api/crm";
 import { formatDateTime, formatNumber } from "@/lib/format";
 import { useT } from "@/lib/i18n";
 import { Seg } from "@/features/crm/ui";
 
-type Kind = "offer" | "onboarding";
+type Kind = PageKind;
 
 /**
  * Deals that can get a company page now, read live from the CRM: proposal stages for the offer
  * page, won for onboarding. One click creates the page (or refreshes it when one is live); a
- * deal id can still be typed for a deal outside those stages.
+ * deal id can still be typed for a deal outside those stages. A needs-analysis page can also be made
+ * for a company with no deal yet; it opens in the page editor.
  */
 export function DealPicker({ onCreated }: { onCreated: () => void }) {
   const t = useT();
@@ -26,6 +28,9 @@ export function DealPicker({ onCreated }: { onCreated: () => void }) {
   const [picked, setPicked] = useState<PageCandidate | null>(null);
   const [manual, setManual] = useState(false);
   const [dealId, setDealId] = useState("");
+  const [company, setCompany] = useState("");
+  const [slug, setSlug] = useState("");
+  const navigate = useNavigate();
 
   const list = useQuery({
     queryKey: crmKeys.pageCandidates(kind, q),
@@ -33,18 +38,23 @@ export function DealPicker({ onCreated }: { onCreated: () => void }) {
     staleTime: 15_000,
   });
   const create = useMutation({
-    mutationFn: (id: number) => crm.createPage(id, kind),
+    mutationFn: (id: number | null) => crm.createPage(id, kind, id ? {} : { company: company.trim(), slug: slug.trim() || undefined }),
     onSuccess: (out) => {
       toast.success(t("الصفحة جاهزة", "Page ready"), String(out.url ?? ""));
       setPicked(null);
       setDealId("");
+      setCompany("");
+      setSlug("");
       void client.invalidateQueries({ queryKey: ["crm", "page-candidates"] });
       onCreated();
+      // A needs page is made to be tailored: brand, copy and form.
+      if (kind === "needs" && typeof out.hash === "string") navigate(`/pages/${out.hash}`);
     },
   });
 
   const readOnly = list.data?.read_only === true;
-  const kindLabel = kind === "offer" ? t("صفحة عرض السعر", "offer page") : t("صفحة التهيئة", "onboarding page");
+  const kindLabel =
+    kind === "offer" ? t("صفحة عرض السعر", "offer page") : kind === "needs" ? t("نموذج تحليل الاحتياج", "needs-analysis page") : t("صفحة التهيئة", "onboarding page");
   const items = list.data?.items ?? [];
   const name = (d: PageCandidate) => d.company || d.title || `#${d.bitrix_deal_id}`;
 
@@ -59,6 +69,7 @@ export function DealPicker({ onCreated }: { onCreated: () => void }) {
           options={[
             { value: "offer", label: t("عرض السعر", "Offer") },
             { value: "onboarding", label: t("التهيئة", "Onboarding") },
+            { value: "needs", label: t("تحليل الاحتياج", "Needs analysis") },
           ]}
         />
       }
@@ -67,9 +78,35 @@ export function DealPicker({ onCreated }: { onCreated: () => void }) {
         <p className="b2b-muted" style={{ margin: 0 }}>
           {kind === "offer"
             ? t("الصفقات الموجودة الآن في مراحل عرض السعر، من Bitrix مباشرة.", "Deals in the proposal stages right now, live from Bitrix.")
-            : t("الصفقات الرابحة من Bitrix مباشرة، لتجهيز صفحة التهيئة.", "Won deals, live from Bitrix, to prepare the onboarding page.")}
+            : kind === "needs"
+              ? t("نموذج تحليل احتياج بهوية الشركة لأي صفقة مفتوحة، أو لشركة بلا صفقة من الأسفل.", "A company-branded needs-analysis form for any open deal, or for a company without a deal below.")
+              : t("الصفقات الرابحة من Bitrix مباشرة، لتجهيز صفحة التهيئة.", "Won deals, live from Bitrix, to prepare the onboarding page.")}
           {list.data?.stages.length ? ` ${t("المراحل:", "Stages:")} ${list.data.stages.map((s) => s.name).join("، ")}` : null}
         </p>
+
+        {kind === "needs" && !readOnly ? (
+          <form
+            className="pg-pick__solo"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (company.trim()) create.mutate(null);
+            }}
+          >
+            <strong>{t("شركة بلا صفقة", "Company without a deal")}</strong>
+            <Field id="needs-company" label={t("اسم الشركة", "Company name")} value={company} onChange={setCompany} required maxLength={200} placeholder="الشركة السعودية لخدمات السيارات والمعدات (ساسكو)" />
+            <Field
+              id="needs-slug"
+              label={t("اسم الرابط (اختياري)", "Link name (optional)")}
+              value={slug}
+              onChange={(v) => setSlug(v.toLowerCase().replace(/[^a-z0-9-]/g, ""))}
+              maxLength={48}
+              dir="ltr"
+              placeholder="sasco"
+              hint={t("بالإنجليزية، مثل sasco. فارغ = من اسم الشركة.", "Latin letters, e.g. sasco. Empty = from the company name.")}
+            />
+            <Button kind="primary" type="submit" icon="plus" label={t("إنشاء النموذج", "Create form")} disabled={create.isPending || !company.trim()} />
+          </form>
+        ) : null}
 
         {readOnly ? (
           <p className="pg-pick__note">

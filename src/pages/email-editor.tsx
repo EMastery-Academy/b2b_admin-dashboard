@@ -3,6 +3,7 @@ import { useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { Alert, Badge, Button, Card, ErrorAlert, Loading, PageHead } from "@/components/ui/kit";
+import { ColorField } from "@/components/ui/color-field";
 import { ConfirmModal } from "@/components/ui/confirm-modal";
 import { Modal } from "@/components/ui/modal";
 import { toast } from "@/components/ui/toast";
@@ -402,31 +403,21 @@ function HeroFields({ meta, onChange }: { meta: EmailMeta; onChange: (hero: Emai
 function ThemeFields({ doc, onChange }: { doc: EmailDoc; onChange: (theme: EmailDoc["theme"]) => void }) {
   const t = useT();
   const accent = doc.theme.accent ?? "";
-  const valid = !accent || /^#[0-9a-f]{6}$/i.test(accent);
   return (
     <div className="es-row es-row--2">
-      <div className="ma-field es-field">
-        <label className="ma-label" htmlFor="t-accent">{t("لون العلامة", "Accent colour")}</label>
-        <div className="es-color">
-          <input type="color" aria-label={t("اختيار اللون", "Pick a colour")} value={valid && accent ? accent : "#ff6555"} onChange={(e) => onChange({ ...doc.theme, accent: e.target.value })} />
-          <input
-            id="t-accent"
-            className="ma-input es-input"
-            dir="ltr"
-            placeholder="#ff6555"
-            value={accent}
-            aria-invalid={!valid || undefined}
-            onChange={(e) => {
-              const v = e.target.value.trim();
-              const theme = { ...doc.theme };
-              if (v) theme.accent = v;
-              else delete theme.accent;
-              onChange(theme);
-            }}
-          />
-        </div>
-        <span className="ma-help">{t("فارغ = المرجاني الافتراضي", "Empty = the default coral")}</span>
-      </div>
+      <ColorField
+        id="t-accent"
+        label={t("لون العلامة", "Accent colour")}
+        value={accent}
+        fallback="#ff6555"
+        help={t("فارغ = المرجاني الافتراضي", "Empty = the default coral")}
+        onChange={(v) => {
+          const theme = { ...doc.theme };
+          if (v) theme.accent = v;
+          else delete theme.accent;
+          onChange(theme);
+        }}
+      />
       <div className="ma-field es-field">
         <span className="ma-label">{t("رأس الرسالة", "Header")}</span>
         <Seg
