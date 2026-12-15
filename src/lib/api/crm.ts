@@ -253,7 +253,19 @@ export type PageCandidates = {
 export type PageKind = "offer" | "onboarding" | "needs";
 
 /** Needs pages: where the company is with the form. */
-export type NeedsStatus = { status: "new" | "draft" | "submitted"; progress_pct: number; submitted_at: string | null; updated_at: string | null };
+/** Where a draft stopped (1-based index among the steps the company sees). */
+export type NeedsStopAt = { id: string; index: number; total: number; title: string; section: string };
+
+export type NeedsStatus = {
+  status: "new" | "draft" | "submitted";
+  progress_pct: number;
+  submitted_at: string | null;
+  updated_at: string | null;
+  respondent_name?: string | null;
+  step?: NeedsStopAt | null;
+};
+
+export type NeedsExportFormat = "pdf" | "xlsx" | "csv";
 
 export type CompanyPage = {
   page_hash: string;
@@ -364,6 +376,7 @@ export type NeedsAnswers = {
   status: "new" | "draft" | "submitted";
   progress_pct: number;
   current_step: string | null;
+  step?: NeedsStopAt | null;
   submitted_at: string | null;
   updated_at: string | null;
   respondent_name: string | null;
@@ -498,7 +511,12 @@ export const crm = {
   savePageConfig: (hash: string, patch: PageConfigPatch) => apiPatch<PageConfig>(`${C}/pages/{page_hash}/config`, { path: { page_hash: hash }, body: patch }),
   resetPageForm: (hash: string, base_revision: number) => apiPost<PageConfig>(`${C}/pages/{page_hash}/form/reset`, { path: { page_hash: hash }, body: { base_revision } }),
   needsAnswers: (hash: string) => apiGet<NeedsAnswers>(`${C}/pages/{page_hash}/needs`, { path: { page_hash: hash } }),
-  needsExport: (hash: string) => apiRaw("GET", `${C}/pages/{page_hash}/needs/export`, { path: { page_hash: hash } }).then((r) => r.blob()),
+  /** PDF / Excel / CSV of a needs page (blank form when nothing is saved yet). */
+  needsExport: async (hash: string, format: NeedsExportFormat) => {
+    const res = await apiRaw("GET", `${C}/pages/{page_hash}/needs/export`, { path: { page_hash: hash }, query: { format } });
+    const name = /filename="?([^";]+)"?/.exec(res.headers.get("Content-Disposition") ?? "")?.[1];
+    return { blob: await res.blob(), filename: name ?? `needs-${hash}.${format}` };
+  },
   reopenNeeds: (hash: string) => apiPost<Json>(`${C}/pages/{page_hash}/needs/reopen`, { path: { page_hash: hash } }),
   brands: () => apiGet<{ items: CompanyBrand[]; fonts: string[] }>(`${C}/brands`),
   brand: (id: string) => apiGet<CompanyBrand>(`${C}/brands/{brand_id}`, { path: { brand_id: id } }),
