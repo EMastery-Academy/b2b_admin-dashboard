@@ -20,6 +20,8 @@ export const KIND_GROUP: Record<NodeKind, "trigger" | "action" | "control" | "lo
   add_tag: "action",
   comment: "action",
   whatsapp: "action",
+  crm_move: "action",
+  crm_update: "action",
   wait: "control",
   wait_event: "control",
   exit: "control",
@@ -34,6 +36,8 @@ export const KIND_LABEL: Record<NodeKind, Text> = {
   add_tag: { ar: "إضافة وسم", en: "Add tag" },
   comment: { ar: "ملاحظة في Bitrix", en: "Bitrix note" },
   whatsapp: { ar: "قالب واتساب", en: "WhatsApp template" },
+  crm_move: { ar: "نقل إلى مرحلة", en: "Move to stage" },
+  crm_update: { ar: "تحديث بيانات Bitrix", en: "Update CRM fields" },
   wait: { ar: "انتظار", en: "Wait" },
   wait_event: { ar: "انتظار حدث", en: "Wait for event" },
   condition: { ar: "شرط", en: "Condition" },
@@ -48,6 +52,8 @@ export const HANDLES: Record<NodeKind, string[]> = {
   add_tag: ["next"],
   comment: ["next"],
   whatsapp: ["next"],
+  crm_move: ["next"],
+  crm_update: ["next"],
   wait: ["next"],
   wait_event: ["event", "timeout"],
   condition: ["yes", "no"],
@@ -65,7 +71,7 @@ export const HANDLE_LABEL: Record<string, Text> = {
   timeout: { ar: "انتهت المهلة", en: "Timed out" },
 };
 
-export const PALETTE: NodeKind[] = ["send_email", "rep_task", "add_tag", "comment", "whatsapp", "wait", "wait_event", "condition", "split", "exit"];
+export const PALETTE: NodeKind[] = ["send_email", "rep_task", "add_tag", "comment", "whatsapp", "crm_move", "crm_update", "wait", "wait_event", "condition", "split", "exit"];
 
 export const EVENT_LABEL: Record<string, Text> = {
   lead_created: { ar: "عميل محتمل جديد (نموذج)", en: "New lead (form)" },
@@ -87,6 +93,7 @@ export const ON_LABEL: Record<string, Text> = {
   tag_added: { ar: "أُضيف وسم", en: "Tag added" },
   signal: { ar: "إشارة اهتمام", en: "Intent signal" },
   intent: { ar: "بلغت درجة الاهتمام", en: "Intent score reached" },
+  stage: { ar: "دخل مرحلة في CRM", en: "Entered a CRM stage" },
 };
 
 export const UNIT_LABEL: Record<string, Text> = {
@@ -120,6 +127,10 @@ export function defaults(kind: NodeKind): Record<string, unknown> {
       return { text: "" };
     case "whatsapp":
       return { template: "" };
+    case "crm_move":
+      return { stage: "" };
+    case "crm_update":
+      return { fields: { comments: "" } };
     case "wait":
       return { amount: 1, unit: "days", business_hours: true };
     case "wait_event":
@@ -157,6 +168,12 @@ export function summary(node: FlowNode, t: T): string {
       return String(p.text || t("نص الملاحظة", "note text")).slice(0, 60);
     case "whatsapp":
       return String(p.template || t("اختر قالبًا", "choose a template"));
+    case "crm_move":
+      return String(p.stage || t("اختر مرحلة", "choose a stage"));
+    case "crm_update": {
+      const keys = Object.keys((p.fields as Record<string, unknown> | undefined) ?? {});
+      return keys.length ? keys.join(", ") : t("اختر الحقول", "choose fields");
+    }
     case "wait":
       return `${p.amount ?? "?"} ${txt(t, UNIT_LABEL[String(p.unit)], String(p.unit))}${p.business_hours === false ? "" : ` · ${t("أوقات العمل", "business hours")}`}`;
     case "wait_event":
@@ -221,6 +238,8 @@ export const SHORT: Record<NodeKind, string> = {
   add_tag: "tag",
   comment: "note",
   whatsapp: "wa",
+  crm_move: "move",
+  crm_update: "upd",
   wait: "wait",
   wait_event: "evt",
   condition: "if",
@@ -269,6 +288,10 @@ const ISSUE_AR: Record<string, string> = {
   bad_timeout: "مهلة غير صالحة",
   bad_check: "اختر الشرط",
   bad_split: "نسبة الفرع A بين 1 و99",
+  bad_stage: "اختر مرحلة بالشكل lead:<id> أو deal:<id>",
+  unknown_stage: "المرحلة غير موجودة في خريطة المراحل؛ زامن من Bitrix",
+  bad_fields: "اختر حقلًا واحدًا على الأقل",
+  bad_field: "حقل لا يمكن للتدفق كتابته أو قيمة طويلة",
 };
 
 export function issueText(issue: Issue, lang: "ar" | "en"): string {
@@ -276,5 +299,5 @@ export function issueText(issue: Issue, lang: "ar" | "en"): string {
   const base = ISSUE_AR[issue.code];
   if (!base) return issue.message;
   const quoted = issue.message.match(/'([^']+)'/);
-  return quoted && ["unpublished_email", "bad_event", "reserved_tag", "unknown_whatsapp", "open_exit"].includes(issue.code) ? `${base}: ${quoted[1]}` : base;
+  return quoted && ["unpublished_email", "bad_event", "reserved_tag", "unknown_whatsapp", "open_exit", "unknown_stage", "bad_field"].includes(issue.code) ? `${base}: ${quoted[1]}` : base;
 }

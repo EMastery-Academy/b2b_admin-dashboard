@@ -1,6 +1,8 @@
 import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 
 import { Button, Field } from "@/components/ui/kit";
+import { crm, crmKeys } from "@/lib/api/crm";
 import type { FlowCatalog, FlowNode, Issue } from "@/lib/api/flows";
 import { useLang, useT } from "@/lib/i18n";
 import { Seg } from "@/features/crm/ui";
@@ -29,6 +31,21 @@ export function Inspector({ node, catalog, issues, readOnly, onChange, onDelete 
   };
   const id = (name: string) => `fl-${node.id}-${name}`;
   const label = KIND_LABEL[node.type];
+  const needsStages = node.type === "crm_move" || p.on === "stage";
+  const stageRows = useQuery({ queryKey: crmKeys.stages, queryFn: crm.stages, enabled: needsStages, staleTime: 60_000 });
+  const stageOptions: [string, string][] = [
+    ["", t("— اختر —", "— choose —")],
+    ...(stageRows.data ?? [])
+      .slice()
+      .sort((a, b) => a.entity_type.localeCompare(b.entity_type) || a.category_id - b.category_id || a.sort_order - b.sort_order)
+      .map((r): [string, string] => [
+        `${r.entity_type}:${r.bitrix_stage_id}`,
+        `${r.entity_type === "lead" ? t("عميل", "Lead") : t("صفقة", "Deal")}${r.category_id ? ` C${r.category_id}` : ""} · ${r.name ?? r.bitrix_stage_id}`,
+      ]),
+  ];
+  const stagePicker = (name: string, title: string, hint?: string) => (
+    <Field id={id(name)} label={title} value={String(p[name] ?? "")} options={stageOptions} hint={hint} onChange={(v) => set({ [name]: v })} />
+  );
 
   const yesNo = (name: string, value: boolean, title: string) => (
     <div className="ma-field">
@@ -56,7 +73,9 @@ export function Inspector({ node, catalog, issues, readOnly, onChange, onDelete 
           options={allowed.map((o) => opt(lang, o, ON_LABEL[o]))}
           onChange={(v) => set({ on: v, value: v === "event" ? "lead_created" : v === "signal" ? "visited_pricing" : v === "intent" ? 50 : "" })}
         />
-        {on === "event" ? (
+        {on === "stage" ? (
+          stagePicker("value", t("المرحلة", "Stage"), t("يبدأ عندما يدخل العميل أو الصفقة هذه المرحلة (يحتاج بريدًا).", "Starts when a lead or deal enters this stage (needs an email)."))
+        ) : on === "event" ? (
           <Field id={id("value")} label={t("الحدث", "Event")} value={String(p.value ?? "")} options={(catalog?.events ?? []).map((e) => opt(lang, e, EVENT_LABEL[e]))} onChange={(v) => set({ value: v })} />
         ) : on === "signal" ? (
           <Field id={id("value")} label={t("الإشارة", "Signal")} value={String(p.value ?? "")} options={(catalog?.signals ?? []).map((s) => opt(lang, s))} onChange={(v) => set({ value: v })} />
@@ -148,6 +167,12 @@ export function Inspector({ node, catalog, issues, readOnly, onChange, onDelete 
         />
       );
       break;
+    case "crm_move":
+      body = stagePicker("stage", t("انقل إلى", "Move to"), t("مرحلة من نفس النوع والمسار؛ تتفاعل الرحلة كما لو نقله المندوب.", "A stage of the same kind and pipeline; the journey reacts as when a rep moves it."));
+      break;
+    case "crm_update":
+      body = <CrmFields id={id("fields")} value={p.fields} allowed={catalog?.crm_update_fields ?? ["title", "comments", "assignee_id", "source_description", "amount"]} onChange={(fields) => set({ fields })} />;
+      break;
     case "wait":
       body = (
         <>
@@ -224,5 +249,42 @@ function TagList({ id, label, value, onChange }: { id: string; label: string; va
         onChange(tags.length ? tags : null);
       }}
     />
+  );
+}
+
+const FIELD_LABEL: Record<string, Text> = {
+  title: { ar: "العنوان", en: "Title" },
+  comments: { ar: "ملاحظات", en: "Comments" },
+  assignee_id: { ar: "المسؤول (رقم المستخدم)", en: "Responsible (user id)" },
+  source_description: { ar: "وصف المصدر", en: "Source description" },
+  amount: { ar: "المبلغ (للصفقة)", en: "Amount (deals)" },
+};
+
+/** crm_update's {field: value} map: one row per field, only the backend's allowlist. */
+function CrmFields({ id, value, allowed, onChange }: { id: string; value: unknown; allowed: string[]; onChange: (v: Record<string, string>) => void }) {
+  const t = useT();
+  const lang = useLang();
+  const fields = (value && typeof value === "object" ? value : {}) as Record<string, string>;
+  const rows = Object.entries(fields);
+  const free = allowed.filter((f) => !(f in fields));
+  const put = (next: [string, string][]) => onChange(Object.fromEntries(next));
+  return (
+    <div className="ma-field">
+      <span className="ma-label">{t("الحقول", "Fields")}</span>
+      {rows.map(([key, v], i) => (
+        <div className="fl-row" key={key}>
+          <Field
+            id={`${id}-k${i}`}
+            label={t("الحقل", "Field")}
+            value={key}
+            options={[key, ...free].map((f) => opt(lang, f, FIELD_LABEL[f]))}
+            onChange={(k) => put(rows.map(([rk, rv]) => (rk === key ? [k, rv] : [rk, rv])))}
+          />
+          <Field id={`${id}-v${i}`} label={t("القيمة", "Value")} value={String(v ?? "")} maxLength={1000} onChange={(nv) => put(rows.map(([rk, rv]) => (rk === key ? [rk, nv] : [rk, rv])))} />
+          <Button kind="ghost" sm icon="trash" label={t("حذف", "Remove")} onClick={() => put(rows.filter(([rk]) => rk !== key))} />
+        </div>
+      ))}
+      {free.length ? <Button kind="soft" sm icon="plus" label={t("إضافة حقل", "Add field")} onClick={() => put([...rows, [free[0], ""]])} /> : null}
+    </div>
   );
 }

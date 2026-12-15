@@ -33,7 +33,8 @@ export type Capability =
   | "audit.view"
   | "ai.use"
   | "webhooks.view"
-  | "webhooks.manage";
+  | "webhooks.manage"
+  | "stages.edit";
 
 const MKT_R = ["admin:marketing:read", "admin:marketing:write"];
 const MKT_W = ["admin:marketing:write"];
@@ -70,6 +71,8 @@ const MATRIX: Record<Capability, Record<BackendKind, string[]>> = {
   // Webhooks hub (receivers, replay, outbox, outbound subscriptions): b2b_backend only.
   "webhooks.view": { prod: [], b2b: ["webhooks:read", "webhooks:manage"] },
   "webhooks.manage": { prod: [], b2b: ["webhooks:manage"] },
+  // Adding/renaming/deleting Bitrix stages and pipelines: b2b_backend only, integrations:admin.
+  "stages.edit": { prod: [], b2b: ["integrations:admin"] },
 };
 
 /** `*` grants all; `area:*` (or `admin:area:*`) grants every action of that area; otherwise exact. */

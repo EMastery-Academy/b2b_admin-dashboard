@@ -383,6 +383,36 @@ export type Json = Record<string, unknown>;
 
 // ------------------------------------------------------------------ calls
 
+
+// ---------------------------------------------------------------- Bitrix records, stages, pipelines (b2b only)
+
+export type BitrixStage = { id: string; name: string; sort: number; group: "open" | "won" | "lost"; pipeline: string | null; color?: string | null };
+export type BitrixPipeline = { id: string; name: string };
+export type BitrixRecord = {
+  ref: { kind: "lead" | "deal" | "contact"; id: string };
+  title: string | null;
+  first_name: string | null;
+  last_name: string | null;
+  company: string | null;
+  position: string | null;
+  emails: string[];
+  phones: string[];
+  website: string | null;
+  status: string | null;
+  pipeline: string | null;
+  assignee_id: string | null;
+  contact_id: string | null;
+  lead_id: string | null;
+  source_description: string | null;
+  amount: string | null;
+  currency: string | null;
+  comments: string | null;
+  url: string | null;
+};
+export type FieldsResult = { entity: string; id: string; changed: string[]; local?: string[] };
+export type ConvertResult = { lead_id: string; deal_id: string; contact_id?: string; pipeline: string; stage_id: string; created: boolean; url: string | null; woke?: string | null };
+export type PipelineMoveResult = { deal_id: string; from: { pipeline: string; stage_id: string }; pipeline: string; stage_id: string; changed: boolean; leaves_sales_academy_scope: boolean; woke?: string | null };
+
 const C = "admin/crm";
 
 export const crm = {
@@ -407,6 +437,29 @@ export const crm = {
     apiPost<MoveResult>(`${C}/bitrix/{entity}/{entity_id}/move`, { path: { entity, entity_id: String(id) }, body: { status_id: statusId } }),
   markNoAnswer: (bitrixLeadId: string | number) =>
     apiPost<MoveResult>(`${C}/bitrix/lead/{entity_id}/no-answer`, { path: { entity_id: String(bitrixLeadId) } }),
+  bitrixRecord: (entity: "lead" | "deal", id: string | number) =>
+    apiGet<BitrixRecord>(`${C}/bitrix/{entity}/{entity_id}`, { path: { entity, entity_id: String(id) } }),
+  /** Edit a lead/deal in Bitrix: neutral names (title, first_name, emails, phones, comments …), custom fields or UF_CRM_ codes. */
+  updateRecord: (entity: "lead" | "deal", id: string | number, fields: Json) =>
+    apiPatch<FieldsResult>(`${C}/bitrix/{entity}/{entity_id}`, { path: { entity, entity_id: String(id) }, body: { fields } }),
+  /** Lead → contact + deal in a pipeline/stage; the lead becomes CONVERTED. Repeating returns the same deal. */
+  convertLead: (bitrixLeadId: string | number, body: { pipeline: string; stage_id?: string | null; title?: string | null; amount?: number | null; currency?: string | null }) =>
+    apiPost<ConvertResult>(`${C}/bitrix/lead/{entity_id}/convert`, { path: { entity_id: String(bitrixLeadId) }, body }),
+  moveDealPipeline: (bitrixDealId: string | number, pipeline: string, stageId?: string | null) =>
+    apiPost<PipelineMoveResult>(`${C}/bitrix/deal/{entity_id}/pipeline`, { path: { entity_id: String(bitrixDealId) }, body: { pipeline, stage_id: stageId ?? null } }),
+  bitrixPipelines: () => apiGet<{ pipelines: BitrixPipeline[]; sales_academy_pipeline: string | null }>(`${C}/bitrix/pipelines`),
+  bitrixStages: (kind: "lead" | "deal", pipeline?: string | null) =>
+    apiGet<BitrixStage[]>(`${C}/bitrix/stages`, { query: { kind, pipeline: pipeline ?? undefined } }),
+  createStage: (body: { kind: "lead" | "deal"; name: string; pipeline?: string | null; sort?: number | null; color?: string | null; group?: "open" | "lost" }) =>
+    apiPost<{ created: BitrixStage }>(`${C}/bitrix/stages`, { body }),
+  updateStage: (kind: "lead" | "deal", stageId: string, body: { pipeline?: string | null; name?: string; sort?: number; color?: string }) =>
+    apiPatch<{ updated: BitrixStage }>(`${C}/bitrix/stages/{kind}/{stage_id}`, { path: { kind, stage_id: stageId }, body }),
+  deleteStage: (kind: "lead" | "deal", stageId: string, pipeline?: string | null) =>
+    apiDelete<{ deleted: string }>(`${C}/bitrix/stages/{kind}/{stage_id}`, { path: { kind, stage_id: stageId }, query: { pipeline: pipeline ?? undefined } }),
+  createPipeline: (name: string) => apiPost<{ created: BitrixPipeline; stages: BitrixStage[] }>(`${C}/bitrix/pipelines`, { body: { name } }),
+  renamePipeline: (id: string, name: string) =>
+    apiPatch<Json>(`${C}/bitrix/pipelines/{pipeline_id}`, { path: { pipeline_id: id }, body: { name } }),
+  bitrixPermissions: () => apiGet<Json>(`${C}/bitrix/permissions`),
   deals: (query: Record<string, string | number | undefined>) => apiGet<Page<Deal>>(`${C}/deals`, { query }),
   steps: (query: Record<string, string | number | undefined>) => apiGet<Page<StepFeedItem>>(`${C}/steps`, { query }),
   inbound: (query: Record<string, string | number | undefined>) => apiGet<InboundPage>(`${C}/inbound-events`, { query }),
@@ -483,6 +536,9 @@ export const crmKeys = {
   steps: ["crm", "steps"] as const,
   inbound: ["crm", "inbound"] as const,
   stages: ["crm", "stages"] as const,
+  bitrixRecord: (entity: string, id: string | number) => ["crm", "bitrix-record", entity, String(id)] as const,
+  bitrixPipelines: ["crm", "bitrix-pipelines"] as const,
+  bitrixStages: (kind: string, pipeline: string | null) => ["crm", "bitrix-stages", kind, pipeline ?? ""] as const,
   matrix: ["crm", "matrix"] as const,
   whatsappStatus: ["crm", "whatsapp", "status"] as const,
   whatsappTemplates: ["crm", "whatsapp", "templates"] as const,

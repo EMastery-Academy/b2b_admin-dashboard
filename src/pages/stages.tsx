@@ -8,6 +8,7 @@ import { crm, crmKeys, type Json, type StageMapRow } from "@/lib/api/crm";
 import { useCan } from "@/lib/auth/store";
 import { useLang, useT } from "@/lib/i18n";
 import { DEAL_STAGES, LEAD_STAGES, stageLabel } from "@/features/crm/labels";
+import { StageEditorActions, StageRowActions } from "@/features/crm/stage-editor";
 import { JsonView } from "@/features/crm/ui";
 
 const NONE = "__none";
@@ -18,6 +19,7 @@ export default function StagesPage() {
   const lang = useLang();
   const client = useQueryClient();
   const canManage = useCan("integrations.manage");
+  const canEdit = useCan("stages.edit");
   const [ensurePreview, setEnsurePreview] = useState<Json | null>(null);
   const [applied, setApplied] = useState<Json | null>(null);
   const stages = useQuery({ queryKey: crmKeys.stages, queryFn: crm.stages });
@@ -53,6 +55,7 @@ export default function StagesPage() {
         actions={
           canManage ? (
             <div className="b2b-toolbar" style={{ margin: 0 }}>
+              {canEdit ? <StageEditorActions /> : null}
               <Button kind="soft" icon="refresh" label={t("مزامنة من Bitrix", "Sync from Bitrix")} disabled={sync.isPending} onClick={() => sync.mutate()} />
               <Button kind="soft" icon="check" label={t("فحص المراحل المطلوبة", "Check required stages")} disabled={ensure.isPending} onClick={() => ensure.mutate(true)} />
             </div>
@@ -73,7 +76,10 @@ export default function StagesPage() {
                 <tbody>
                   {rows.map((r) => (
                     <tr key={`${r.entity_type}:${r.bitrix_stage_id}`}>
-                      <td>{r.name ?? "—"}{r.category_id ? <span className="b2b-muted"> · C{r.category_id}</span> : null}</td>
+                      <td>
+                        <div>{r.name ?? "—"}{r.category_id ? <span className="b2b-muted"> · C{r.category_id}</span> : null}</div>
+                        {canEdit ? <StageRowActions row={r} /> : null}
+                      </td>
                       <td className="b2b-mono">{r.bitrix_stage_id}</td>
                       <td style={{ minWidth: 190 }}>
                         {canManage ? (
