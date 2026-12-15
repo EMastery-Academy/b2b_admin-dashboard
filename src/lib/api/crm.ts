@@ -325,7 +325,7 @@ export type NeedsQuestion = {
 export type NeedsStep = { id: string; section: string; section_title?: string; title: string; subtitle?: string; hidden?: boolean; questions: NeedsQuestion[]; [key: string]: unknown };
 export type NeedsDoc = { schema_version: number; steps: NeedsStep[]; [key: string]: unknown };
 export type NeedsCopy = { hero_title: string; hero_subtitle: string; intro: string; estimated_minutes: string; privacy: string; thanks_title: string; thanks: string };
-export type PageRep = { name?: string | null; title?: string | null; phone?: string | null; whatsapp?: string | null; email?: string | null };
+export type PageRep = { name?: string | null; title?: string | null; phone?: string | null; whatsapp?: string | null; email?: string | null; label?: string | null; photo_url?: string | null };
 
 export type CompanyBrand = {
   brand_id: string;

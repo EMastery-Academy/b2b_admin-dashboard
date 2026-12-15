@@ -221,6 +221,8 @@ function Editor({ config }: { config: PageConfig }) {
                 <TextField id="rep-phone" label={t("الجوال", "Phone")} dir="ltr" value={draft.rep.phone ?? ""} onChange={(v) => patch({ rep: { ...draft.rep, phone: v } })} />
                 <TextField id="rep-wa" label={t("واتساب", "WhatsApp")} dir="ltr" value={draft.rep.whatsapp ?? ""} onChange={(v) => patch({ rep: { ...draft.rep, whatsapp: v } })} />
                 <TextField id="rep-email" label={t("البريد", "Email")} dir="ltr" value={draft.rep.email ?? ""} onChange={(v) => patch({ rep: { ...draft.rep, email: v } })} />
+                <TextField id="rep-label" label={t("عنوان البطاقة", "Card heading")} value={draft.rep.label ?? ""} onChange={(v) => patch({ rep: { ...draft.rep, label: v } })} help={t("مثال: تواصل مع مدير العمليات في ماستري. فارغ = «المسمى المسؤول عن حسابكم».", "e.g. «تواصل مع مدير العمليات في ماستري». Empty = «{title} المسؤول عن حسابكم».")} />
+                <TextField id="rep-photo" label={t("رابط الصورة", "Photo URL")} dir="ltr" value={draft.rep.photo_url ?? ""} onChange={(v) => patch({ rep: { ...draft.rep, photo_url: v } })} help={t("https://… أو مسار في موقع الصفحات مثل /team/ebrahim-hegazi.webp", "https://… or a path on the pages site such as /team/ebrahim-hegazi.webp")} />
               </div>
               <Issues issues={page.issues.filter((i) => !i.path.startsWith("/form") && !i.path.startsWith("/steps"))} />
             </Card>
