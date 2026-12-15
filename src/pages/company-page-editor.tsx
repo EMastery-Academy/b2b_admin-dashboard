@@ -11,7 +11,6 @@ import {
   crm,
   crmKeys,
   type CompanyBrand,
-  type NeedsAnswers,
   type NeedsCopy,
   type NeedsDoc,
   type PageConfig,
@@ -23,6 +22,7 @@ import { useT } from "@/lib/i18n";
 import { Seg } from "@/features/crm/ui";
 import { needsProblem, useAutosave, type SaveState } from "@/features/needs/autosave";
 import { FormEditor } from "@/features/needs/form-editor";
+import { NeedsExportButtons } from "@/features/needs/exports";
 
 type Tab = "brand" | "content" | "form" | "answers";
 
@@ -503,18 +503,6 @@ function AnswersPanel({ hash, canEdit }: { hash: string; canEdit: boolean }) {
       void client.invalidateQueries({ queryKey: crmKeys.pages });
     },
   });
-  const exportCsv = useMutation({
-    mutationFn: () => crm.needsExport(hash),
-    onSuccess: (blob) => {
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `needs-${hash}.csv`;
-      a.click();
-      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-    },
-  });
-
   if (answers.isLoading) return <Loading />;
   const a = answers.data;
   if (!a) return <ErrorAlert error={answers.error} />;
@@ -529,8 +517,7 @@ function AnswersPanel({ hash, canEdit }: { hash: string; canEdit: boolean }) {
       title={t("إجابات الشركة", "The company's answers")}
       actions={
         <span className="ne-actions">
-          <Button kind="ghost" sm icon="download" label={t("Excel (CSV)", "Excel (CSV)")} onClick={() => exportCsv.mutate()} disabled={exportCsv.isPending || a.status === "new"} />
-          <Button kind="ghost" sm icon="file" label={t("طباعة / PDF", "Print / PDF")} onClick={() => printAnswers(a)} disabled={a.status === "new"} />
+          <NeedsExportButtons hash={hash} />
           {canEdit && a.status === "submitted" ? <Button kind="soft" sm icon="refresh" label={t("إعادة فتح", "Reopen")} onClick={() => setReopening(true)} /> : null}
         </span>
       }
@@ -545,11 +532,21 @@ function AnswersPanel({ hash, canEdit }: { hash: string; canEdit: boolean }) {
         {a.respondent_email ? <span className="b2b-mono" dir="ltr">{a.respondent_email}</span> : null}
         {a.submitted_at ? <span className="b2b-muted">{t("أُرسل", "Submitted")} {formatDateTime(a.submitted_at)}</span> : a.updated_at ? <span className="b2b-muted">{t("آخر حفظ", "Last saved")} {formatDateTime(a.updated_at)}</span> : null}
       </div>
-      <ErrorAlert error={exportCsv.error ?? reopen.error} />
+      {a.status === "draft" && a.step ? (
+        <p className="ne-stopped">
+          {t("توقّف العميل عند", "The company stopped at")} <strong>{a.step.title}</strong>{" "}
+          <span className="ma-num b2b-muted">({t(`الخطوة ${formatNumber(a.step.index)} من ${formatNumber(a.step.total)}`, `step ${a.step.index} of ${a.step.total}`)})</span>
+        </p>
+      ) : null}
+      <ErrorAlert error={reopen.error} />
 
       <ol className="ne-steps">
         {a.steps.map((s) => (
-          <li key={s.id} className={s.total && s.answered === s.total ? "is-done" : s.answered ? "is-started" : undefined}>
+          <li
+            key={s.id}
+            className={[s.total && s.answered === s.total ? "is-done" : s.answered ? "is-started" : "", a.status === "draft" && a.step?.id === s.id ? "is-current" : ""].filter(Boolean).join(" ") || undefined}
+            aria-current={a.status === "draft" && a.step?.id === s.id ? "step" : undefined}
+          >
             <span>{s.title}</span>
             <span className="ma-num b2b-muted">
               {formatNumber(s.answered)}/{formatNumber(s.total)}
@@ -589,28 +586,6 @@ function AnswersPanel({ hash, canEdit }: { hash: string; canEdit: boolean }) {
       />
     </Card>
   );
-}
-
-const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c] ?? c);
-
-/** A clean printable page of the answers (save as PDF from the print dialog). */
-function printAnswers(a: NeedsAnswers) {
-  const win = window.open("", "_blank", "noopener=no,width=900,height=1000");
-  if (!win) return;
-  const sections = a.sections
-    .map(
-      (b) =>
-        `<h2>${esc(b.section)} — ${esc(b.title)}</h2><table>${b.items.map((i) => `<tr><th>${esc(i.label)}</th><td>${esc(i.value)}</td></tr>`).join("")}</table>`,
-    )
-    .join("");
-  win.document.write(`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>${esc(`تحليل الاحتياج — ${a.company ?? a.hash}`)}</title>
-<style>body{font-family:system-ui,"Segoe UI",Tahoma,sans-serif;margin:32px;color:#17161b;line-height:1.7}h1{font-size:22px;margin:0 0 4px}p{margin:0 0 20px;color:#555}
-h2{font-size:15px;margin:24px 0 8px;padding-bottom:4px;border-bottom:2px solid #17161b}table{width:100%;border-collapse:collapse;font-size:13px}
-th,td{text-align:start;vertical-align:top;padding:6px 8px;border-bottom:1px solid #ddd}th{width:45%;font-weight:600;color:#333}td{unicode-bidi:plaintext}@page{margin:16mm}</style></head>
-<body><h1>${esc(`نموذج تحليل الاحتياج — ${a.company ?? ""}`)}</h1><p>${esc([a.respondent_name, a.respondent_email, a.submitted_at ? `أُرسل ${formatDateTime(a.submitted_at)}` : `${a.progress_pct}٪`].filter(Boolean).join(" · "))}</p>${sections}</body></html>`);
-  win.document.close();
-  win.focus();
-  win.setTimeout(() => win.print(), 300);
 }
 
 // ---------------------------------------------------------------- preview

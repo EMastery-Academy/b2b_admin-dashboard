@@ -8,6 +8,8 @@ import { useCan } from "@/lib/auth/store";
 import { formatDateTime, formatNumber } from "@/lib/format";
 import { useT } from "@/lib/i18n";
 import { DealPicker } from "@/features/crm/deal-picker";
+import { Seg } from "@/features/crm/ui";
+import { NeedsExportButtons } from "@/features/needs/exports";
 
 const KIND_LABEL: Record<PageKind, { ar: string; en: string }> = {
   offer: { ar: "عرض", en: "Offer" },
@@ -19,16 +21,39 @@ function NeedsCell({ page }: { page: CompanyPage }) {
   const t = useT();
   const n = page.needs;
   if (page.kind !== "needs" || !n) return <span className="b2b-muted">—</span>;
+  const who = n.respondent_name ? <span className="pg-needs__step b2b-muted">{n.respondent_name}</span> : null;
   if (n.status === "submitted")
-    return <Badge def={{ label: { ar: `أُرسل ${n.submitted_at ? formatDateTime(n.submitted_at) : ""}`, en: `Submitted ${n.submitted_at ? formatDateTime(n.submitted_at) : ""}` }, tone: "success" }} />;
+    return (
+      <span className="pg-needs">
+        <Badge def={{ label: { ar: `أُرسل ${n.submitted_at ? formatDateTime(n.submitted_at) : ""}`, en: `Submitted ${n.submitted_at ? formatDateTime(n.submitted_at) : ""}` }, tone: "success" }} />
+        {who}
+      </span>
+    );
   if (n.status === "draft")
     return (
-      <span className="pg-progress" title={n.updated_at ? formatDateTime(n.updated_at) : undefined}>
-        <span className="pg-progress__bar"><span style={{ width: `${n.progress_pct}%` }} /></span>
-        <span className="ma-num">{formatNumber(n.progress_pct)}٪</span>
+      <span className="pg-needs">
+        <span className="pg-progress" title={n.updated_at ? formatDateTime(n.updated_at) : undefined}>
+          <span className="pg-progress__bar"><span style={{ width: `${n.progress_pct}%` }} /></span>
+          <span className="ma-num">{formatNumber(n.progress_pct)}٪</span>
+        </span>
+        {n.step ? (
+          <span className="pg-needs__step">
+            {t("توقّف عند", "Stopped at")} <strong>{n.step.title}</strong>{" "}
+            <span className="ma-num b2b-muted">({formatNumber(n.step.index)}/{formatNumber(n.step.total)})</span>
+          </span>
+        ) : null}
+        {who}
       </span>
     );
   return <span className="b2b-muted">{t("لم يبدأ", "Not started")}</span>;
+}
+
+type Filter = "all" | "needs" | "submitted" | "draft";
+
+function matches(p: CompanyPage, filter: Filter): boolean {
+  if (filter === "all") return true;
+  if (p.kind !== "needs") return false;
+  return filter === "needs" || p.needs?.status === filter;
 }
 
 export default function CompanyPagesPage() {
@@ -36,6 +61,7 @@ export default function CompanyPagesPage() {
   const canManage = useCan("pages.manage");
   const client = useQueryClient();
   const [revoking, setRevoking] = useState<CompanyPage | null>(null);
+  const [filter, setFilter] = useState<Filter>("all");
 
   const pages = useQuery({ queryKey: crmKeys.pages, queryFn: () => crm.pages() });
   const revoke = useMutation({
@@ -46,7 +72,9 @@ export default function CompanyPagesPage() {
     },
   });
 
-  const rows = Array.isArray(pages.data) ? pages.data : [];
+  const all = Array.isArray(pages.data) ? pages.data : [];
+  const rows = all.filter((p) => matches(p, filter));
+  const count = (f: Filter) => formatNumber(all.filter((p) => matches(p, f)).length);
   return (
     <>
       <PageHead
@@ -56,9 +84,23 @@ export default function CompanyPagesPage() {
       />
       {canManage ? <DealPicker onCreated={() => void client.invalidateQueries({ queryKey: crmKeys.pages })} /> : null}
 
+      <div className="pg-filter">
+        <Seg
+          label={t("تصفية الصفحات", "Filter pages")}
+          value={filter}
+          onChange={setFilter}
+          options={[
+            { value: "all", label: `${t("الكل", "All")} · ${count("all")}` },
+            { value: "needs", label: `${t("نماذج الاحتياج", "Needs forms")} · ${count("needs")}` },
+            { value: "submitted", label: `${t("أُرسلت", "Submitted")} · ${count("submitted")}` },
+            { value: "draft", label: `${t("لم تكتمل", "Not finished")} · ${count("draft")}` },
+          ]}
+        />
+      </div>
+
       <Card flush className="b2b-section">
         {pages.isLoading ? <Loading /> : <ErrorAlert error={pages.error} />}
-        {pages.data && !rows.length ? <Empty text={t("لا توجد صفحات.", "No pages yet.")} /> : null}
+        {pages.data && !rows.length ? <Empty text={filter === "all" ? t("لا توجد صفحات.", "No pages yet.") : t("لا توجد صفحات بهذا التصنيف.", "No pages match this filter.")} /> : null}
         {rows.length ? (
           <table className="ma-table">
             <thead>
@@ -80,6 +122,7 @@ export default function CompanyPagesPage() {
                   <td>
                     <span className="pg-row-actions">
                       <Button kind="soft" sm icon={p.kind === "needs" ? "edit" : "eye"} label={p.kind === "needs" ? t("تحرير", "Edit") : t("الهوية", "Brand")} href={`/pages/${p.page_hash}`} />
+                      {p.kind === "needs" && p.needs && p.needs.status !== "new" ? <NeedsExportButtons hash={p.page_hash} compact /> : null}
                       {canManage && !p.revoked_at ? <Button kind="ghost" sm icon="x" label={t("إلغاء الرابط", "Revoke")} onClick={() => setRevoking(p)} /> : null}
                     </span>
                   </td>

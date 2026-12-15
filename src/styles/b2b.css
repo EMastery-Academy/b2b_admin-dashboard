@@ -266,6 +266,11 @@
 .ne-steps li { display: flex; justify-content: space-between; gap: var(--space-2); padding: 6px 10px; border-radius: 8px; background: var(--fill-soft, rgba(0,0,0,.04)); font-size: 13px; border-inline-start: 3px solid var(--line); }
 .ne-steps li.is-started { border-inline-start-color: var(--yellow, #f5b301); }
 .ne-steps li.is-done { border-inline-start-color: var(--green, #2e9e6a); }
+.ne-steps li.is-current { outline: 2px solid var(--coral, #ff6555); outline-offset: -2px; font-weight: 600; }
+.ne-stopped { margin: var(--space-2) 0 var(--space-3); padding: 8px 12px; border-radius: 8px; background: var(--fill-soft, rgba(0,0,0,.04)); font-size: 13px; }
+.pg-needs { display: grid; gap: 2px; min-width: 150px; }
+.pg-needs__step { font-size: 12px; line-height: 1.4; }
+.pg-filter { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-bottom: var(--space-3); }
 .ne-answers dl { margin: 0; display: grid; }
 .ne-answers dl > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: var(--space-3); padding: 8px 0; border-bottom: 1px solid var(--line); }
 .ne-answers dt { color: var(--text-muted); font-size: 13px; }
