@@ -594,6 +594,66 @@
       "method": "POST",
       "path": "admin/crm/bitrix/lead/{entity_id}/no-answer",
       "only": "b2b"
+    },
+    {
+      "method": "GET",
+      "path": "admin/crm/bitrix/permissions",
+      "only": "b2b"
+    },
+    {
+      "method": "GET",
+      "path": "admin/crm/bitrix/pipelines",
+      "only": "b2b"
+    },
+    {
+      "method": "GET",
+      "path": "admin/crm/bitrix/stages",
+      "only": "b2b"
+    },
+    {
+      "method": "GET",
+      "path": "admin/crm/bitrix/{entity}/{entity_id}",
+      "only": "b2b"
+    },
+    {
+      "method": "PATCH",
+      "path": "admin/crm/bitrix/{entity}/{entity_id}",
+      "only": "b2b"
+    },
+    {
+      "method": "POST",
+      "path": "admin/crm/bitrix/lead/{entity_id}/convert",
+      "only": "b2b"
+    },
+    {
+      "method": "POST",
+      "path": "admin/crm/bitrix/deal/{entity_id}/pipeline",
+      "only": "b2b"
+    },
+    {
+      "method": "POST",
+      "path": "admin/crm/bitrix/stages",
+      "only": "b2b"
+    },
+    {
+      "method": "PATCH",
+      "path": "admin/crm/bitrix/stages/{kind}/{stage_id}",
+      "only": "b2b"
+    },
+    {
+      "method": "DELETE",
+      "path": "admin/crm/bitrix/stages/{kind}/{stage_id}",
+      "only": "b2b"
+    },
+    {
+      "method": "POST",
+      "path": "admin/crm/bitrix/pipelines",
+      "only": "b2b"
+    },
+    {
+      "method": "PATCH",
+      "path": "admin/crm/bitrix/pipelines/{pipeline_id}",
+      "only": "b2b"
     }
   ]
 }

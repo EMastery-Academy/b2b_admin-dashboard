@@ -16,7 +16,9 @@ export type NodeKind =
   | "wait_event"
   | "condition"
   | "split"
-  | "exit";
+  | "exit"
+  | "crm_move"
+  | "crm_update";
 
 export type FlowNode = { id: string; type: NodeKind; props: Record<string, unknown>; position: { x: number; y: number } };
 export type FlowEdge = { id: string; source: string; target: string; handle: string };
@@ -60,6 +62,8 @@ export type FlowCatalog = {
   limits: { nodes: number; edges: number; wait_days: number; event_timeout_days: number };
   emails: { key: string; source: "studio" | "copy"; subject: string | null }[];
   whatsapp: { key: string; category: string }[];
+  stage_format?: string;
+  crm_update_fields?: string[];
 };
 
 export type BuiltinFlow = { key: string; title: string; then: string | null; graph: FlowGraph };

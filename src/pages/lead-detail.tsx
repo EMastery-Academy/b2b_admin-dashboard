@@ -12,6 +12,7 @@ import { formatDateTime } from "@/lib/format";
 import { useLang, useT } from "@/lib/i18n";
 import { CHANNEL_LABELS, sourceLabel, stageLabel } from "@/features/crm/labels";
 import { tagText } from "@/features/crm/tags";
+import { EditDetailsModal, PipelineModal } from "@/features/crm/record-controls";
 import { ShortId, StatusBadge, SegmentChips, TagChips } from "@/features/crm/ui";
 
 export default function LeadDetailPage() {
@@ -55,7 +56,7 @@ export default function LeadDetailPage() {
           {t("لا يظهر في القوائم والأرقام، وتوقفت كل رسائله وأتمتته.", "It is left out of lists and counts, and all its messages and automations stopped.")}
         </Alert>
       ) : null}
-      {canWrite && !deleted && lead.bitrix_lead_id ? <LeadControls leadId={leadId} bitrixLeadId={lead.bitrix_lead_id} /> : null}
+      {canWrite && !deleted && lead.bitrix_lead_id ? <LeadControls leadId={leadId} bitrixLeadId={lead.bitrix_lead_id} bitrixDealId={lead.bitrix_deal_id} /> : null}
 
       <div className="b2b-grid b2b-grid--2">
         <Card title={t("بيانات العميل", "Lead")}>
@@ -135,10 +136,11 @@ export default function LeadDetailPage() {
 const NONE = "__none__";
 
 /** Move the lead in Bitrix (the journey reacts at once) or mark an unanswered call. */
-function LeadControls({ leadId, bitrixLeadId }: { leadId: string; bitrixLeadId: number }) {
+function LeadControls({ leadId, bitrixLeadId, bitrixDealId }: { leadId: string; bitrixLeadId: number; bitrixDealId: number | null }) {
   const t = useT();
   const client = useQueryClient();
   const [target, setTarget] = useState(NONE);
+  const [modal, setModal] = useState<"edit" | "edit_deal" | "convert" | "move" | null>(null);
   const [confirming, setConfirming] = useState<"move" | "no_answer" | null>(null);
   const stages = useQuery({ queryKey: crmKeys.stages, queryFn: crm.stages, staleTime: 60_000 });
   const leadStatuses = (stages.data ?? [])
@@ -159,7 +161,32 @@ function LeadControls({ leadId, bitrixLeadId }: { leadId: string; bitrixLeadId: 
   const noAnswer = useMutation({ mutationFn: () => crm.markNoAnswer(bitrixLeadId), onSuccess: done });
 
   return (
-    <Card title={t("تحريك العميل في Bitrix", "Move the lead in Bitrix")} className="b2b-section">
+    <Card
+      title={t("تحريك العميل في Bitrix", "Move the lead in Bitrix")}
+      className="b2b-section"
+      actions={
+        <div className="b2b-toolbar" style={{ margin: 0 }}>
+          <Button kind="soft" sm icon="edit" label={t("تعديل البيانات", "Edit details")} onClick={() => setModal("edit")} />
+          {bitrixDealId ? (
+            <>
+              <Button kind="soft" sm icon="edit" label={t("تعديل الصفقة", "Edit deal")} onClick={() => setModal("edit_deal")} />
+              <Button kind="soft" sm icon="send" label={t("نقل الصفقة لمسار آخر", "Move deal to pipeline")} onClick={() => setModal("move")} />
+            </>
+          ) : (
+            <Button kind="primary" sm icon="plus" label={t("تحويل إلى صفقة", "Convert to deal")} onClick={() => setModal("convert")} />
+          )}
+        </div>
+      }
+    >
+      <EditDetailsModal entity="lead" bitrixId={bitrixLeadId} leadId={leadId} open={modal === "edit"} onOpenChange={(o) => !o && setModal(null)} />
+      {bitrixDealId ? (
+        <>
+          <EditDetailsModal entity="deal" bitrixId={bitrixDealId} leadId={leadId} open={modal === "edit_deal"} onOpenChange={(o) => !o && setModal(null)} />
+          <PipelineModal mode="move" bitrixId={bitrixDealId} leadId={leadId} open={modal === "move"} onOpenChange={(o) => !o && setModal(null)} />
+        </>
+      ) : (
+        <PipelineModal mode="convert" bitrixId={bitrixLeadId} leadId={leadId} open={modal === "convert"} onOpenChange={(o) => !o && setModal(null)} />
+      )}
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
         <Button icon="message" label={t("لم يرد على المكالمة", "Call not answered")} disabled={noAnswer.isPending} onClick={() => setConfirming("no_answer")} />
         <span className="b2b-muted">{t("أو انقله إلى:", "or move to:")}</span>
