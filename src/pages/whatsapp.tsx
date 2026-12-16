@@ -4,9 +4,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, Badge, Button, Card, ErrorAlert, Field, FormActions, Loading, PageHead } from "@/components/ui/kit";
 import { ConfirmModal } from "@/components/ui/confirm-modal";
 import { crm, crmKeys, type Json } from "@/lib/api/crm";
-import { useCan } from "@/lib/auth/store";
 import { useT } from "@/lib/i18n";
+import { useAuth, useCan } from "@/lib/auth/store";
 import { JsonView, KeyValues } from "@/features/crm/ui";
+import { MessagesCard } from "@/features/whatsapp/messages-card";
 
 type TemplateRow = { message: string; template: string; language: string; category: string; status: string | null; variables: string[]; has_draft: boolean; ready: boolean; problems: string[] };
 type TemplatesOut = { messages: TemplateRow[]; ready: number; total: number; other_templates_on_bot: Json[] };
@@ -15,6 +16,7 @@ export default function WhatsAppPage() {
   const t = useT();
   const client = useQueryClient();
   const canManage = useCan("messaging.manage");
+  const editable = useAuth((state) => state.kind) === "b2b"; // text editing exists on b2b_backend only
   const [refresh, setRefresh] = useState(false);
   const [phone, setPhone] = useState("");
   const [message, setMessage] = useState("lead_welcome");
@@ -41,7 +43,8 @@ export default function WhatsAppPage() {
   return (
     <>
       <PageHead title={t("واتساب", "WhatsApp")} sub={t("SendPulse: البوت، القوالب وموافقات Meta", "SendPulse: bot, templates and Meta approvals")} />
-      <div className="b2b-grid b2b-grid--2">
+      {editable ? <MessagesCard canEdit={canManage} /> : null}
+      <div className="b2b-grid b2b-grid--2 b2b-section">
         <Card title={t("الحالة", "Status")}>
           {status.isLoading ? <Loading /> : <ErrorAlert error={status.error} />}
           {s ? (

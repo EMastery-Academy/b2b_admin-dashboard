@@ -18,7 +18,12 @@ export type NodeKind =
   | "split"
   | "exit"
   | "crm_move"
-  | "crm_update";
+  | "crm_update"
+  // Sales journeys only (lib/api/journeys.ts):
+  | "task"
+  | "move_status"
+  | "start_nurture"
+  | "wait_meeting";
 
 export type FlowNode = { id: string; type: NodeKind; props: Record<string, unknown>; position: { x: number; y: number } };
 export type FlowEdge = { id: string; source: string; target: string; handle: string };

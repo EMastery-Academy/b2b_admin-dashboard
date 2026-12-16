@@ -2,6 +2,9 @@ import type { Edge, Node } from "@xyflow/react";
 
 import type { FlowCatalog, FlowEdge, FlowGraph, FlowNode, Issue, NodeKind } from "@/lib/api/flows";
 
+import { EMAIL_NAMES } from "@/features/flows/email-names";
+import { MESSAGE_NAMES } from "@/features/whatsapp/labels";
+
 type T = (ar: string, en?: string) => string;
 export type Text = { ar: string; en: string };
 
@@ -22,8 +25,12 @@ export const KIND_GROUP: Record<NodeKind, "trigger" | "action" | "control" | "lo
   whatsapp: "action",
   crm_move: "action",
   crm_update: "action",
+  task: "action",
+  move_status: "action",
+  start_nurture: "action",
   wait: "control",
   wait_event: "control",
+  wait_meeting: "control",
   exit: "control",
   condition: "logic",
   split: "logic",
@@ -38,8 +45,12 @@ export const KIND_LABEL: Record<NodeKind, Text> = {
   whatsapp: { ar: "قالب واتساب", en: "WhatsApp template" },
   crm_move: { ar: "نقل إلى مرحلة", en: "Move to stage" },
   crm_update: { ar: "تحديث بيانات Bitrix", en: "Update CRM fields" },
+  task: { ar: "مهمة للفريق", en: "Team task" },
+  move_status: { ar: "نقل حالة العميل", en: "Move the lead" },
+  start_nurture: { ar: "بدء رسائل التوعية", en: "Start nurture" },
   wait: { ar: "انتظار", en: "Wait" },
   wait_event: { ar: "انتظار حدث", en: "Wait for event" },
+  wait_meeting: { ar: "وقت من الموعد", en: "Time around the meeting" },
   condition: { ar: "شرط", en: "Condition" },
   split: { ar: "تقسيم A/B", en: "A/B split" },
   exit: { ar: "النهاية", en: "Exit" },
@@ -54,8 +65,12 @@ export const HANDLES: Record<NodeKind, string[]> = {
   whatsapp: ["next"],
   crm_move: ["next"],
   crm_update: ["next"],
+  task: ["next"],
+  move_status: ["next"],
+  start_nurture: ["next"],
   wait: ["next"],
   wait_event: ["event", "timeout"],
+  wait_meeting: ["next", "passed"],
   condition: ["yes", "no"],
   split: ["a", "b"],
   exit: [],
@@ -69,6 +84,7 @@ export const HANDLE_LABEL: Record<string, Text> = {
   b: { ar: "B", en: "B" },
   event: { ar: "حدث", en: "Happened" },
   timeout: { ar: "انتهت المهلة", en: "Timed out" },
+  passed: { ar: "فات الوقت", en: "Too late" },
 };
 
 export const PALETTE: NodeKind[] = ["send_email", "rep_task", "add_tag", "comment", "whatsapp", "crm_move", "crm_update", "wait", "wait_event", "condition", "split", "exit"];
@@ -106,6 +122,15 @@ export const CHECK_LABEL: Record<string, Text> = {
   has_tag: { ar: "لديه وسم", en: "Has tag" },
   intent_at_least: { ar: "درجة الاهتمام على الأقل", en: "Intent score at least" },
   is_lead: { ar: "عميل محتمل في CRM", en: "Is a CRM lead" },
+  is_deal: { ar: "أصبح صفقة", en: "Is a deal" },
+  meeting_moved: { ar: "الموعد تغيّر (ليس أول حجز)", en: "The meeting was moved (not the first booking)" },
+  no_answer_level: { ar: "رقم محاولة الاتصال", en: "Call attempt number" },
+};
+
+export const MOVE_LABEL: Record<string, Text> = {
+  no_answer_2: { ar: "لم يرد 2", en: "No Answer 2" },
+  no_answer_3: { ar: "لم يرد 3", en: "No Answer 3" },
+  nurture: { ar: "متردد / Nurturing", en: "Nurturing" },
 };
 
 export const STATUS_BADGE = {
@@ -131,6 +156,14 @@ export function defaults(kind: NodeKind): Record<string, unknown> {
       return { stage: "" };
     case "crm_update":
       return { fields: { comments: "" } };
+    case "task":
+      return { title: "", description: "", to: "rep", due_hours: 4 };
+    case "move_status":
+      return { to: "" };
+    case "start_nurture":
+      return { delay_days: 7 };
+    case "wait_meeting":
+      return { when: "before", amount: 1, unit: "hours" };
     case "wait":
       return { amount: 1, unit: "days", business_hours: true };
     case "wait_event":
@@ -157,9 +190,9 @@ export function summary(node: FlowNode, t: T): string {
   const p = node.props;
   switch (node.type) {
     case "trigger":
-      return onText(t, p.on, p.value);
+      return p.on ? onText(t, p.on, p.value) : ""; // a journey's start is fixed
     case "send_email":
-      return String(p.template_key || t("اختر بريدًا", "choose an email")) + (p.branch ? ` · ${t("فرع", "variant")} ${p.branch}` : "");
+      return (p.template_key ? txt(t, EMAIL_NAMES[String(p.template_key)], String(p.template_key)) : t("اختر بريدًا", "choose an email")) + (p.branch ? ` · ${t("فرع", "variant")} ${p.branch}` : "");
     case "rep_task":
       return String(p.signal || t("اختر مهمة", "choose a task"));
     case "add_tag":
@@ -167,24 +200,40 @@ export function summary(node: FlowNode, t: T): string {
     case "comment":
       return String(p.text || t("نص الملاحظة", "note text")).slice(0, 60);
     case "whatsapp":
-      return String(p.template || t("اختر قالبًا", "choose a template"));
+      return p.template ? txt(t, MESSAGE_NAMES[String(p.template)], String(p.template)) : t("اختر قالبًا", "choose a template");
     case "crm_move":
       return String(p.stage || t("اختر مرحلة", "choose a stage"));
     case "crm_update": {
       const keys = Object.keys((p.fields as Record<string, unknown> | undefined) ?? {});
       return keys.length ? keys.join(", ") : t("اختر الحقول", "choose fields");
     }
+    case "task":
+      return String(p.title || t("اكتب عنوان المهمة", "type the task title"));
+    case "move_status":
+      return p.to ? txt(t, MOVE_LABEL[String(p.to)], String(p.to)) : t("اختر الحالة", "choose a status");
+    case "start_nurture":
+      return Number(p.delay_days) ? t(`بعد ${p.delay_days} يوم`, `after ${p.delay_days} days`) : t("فورًا", "at once");
+    case "wait_meeting":
+      return `${p.amount ?? "?"} ${txt(t, UNIT_LABEL[String(p.unit)], String(p.unit))} ${p.when === "after" ? t("بعد الموعد", "after the meeting") : t("قبل الموعد", "before the meeting")}`;
     case "wait":
       return `${p.amount ?? "?"} ${txt(t, UNIT_LABEL[String(p.unit)], String(p.unit))}${p.business_hours === false ? "" : ` · ${t("أوقات العمل", "business hours")}`}`;
     case "wait_event":
       return `${onText(t, p.on, p.value)} · ${t("مهلة", "timeout")} ${p.timeout_days ?? "?"} ${t("يوم", "d")}`;
     case "condition":
-      return p.check === "is_lead" ? txt(t, CHECK_LABEL.is_lead, "is lead") : `${txt(t, CHECK_LABEL[String(p.check)], String(p.check))}: ${p.value ?? "?"}`;
+      return ["is_lead", "is_deal", "meeting_moved"].includes(String(p.check)) ? txt(t, CHECK_LABEL[String(p.check)], String(p.check)) : `${txt(t, CHECK_LABEL[String(p.check)], String(p.check))}: ${p.value ?? "?"}`;
     case "split":
       return `A ${p.percent_a ?? 50}% · B ${100 - Number(p.percent_a ?? 50)}%`;
     default:
       return "";
   }
+}
+
+/** Hours from the start, in days once it is two days or more: "+10d 2h". */
+export function afterText(hours: number, t: T): string {
+  const h = Math.round(hours * 100) / 100;
+  if (h < 48) return `+${h}${t("س", "h")}`;
+  const rest = Math.round((h % 24) * 10) / 10;
+  return `+${Math.floor(h / 24)}${t("ي", "d")}${rest ? ` ${rest}${t("س", "h")}` : ""}`;
 }
 
 export type StepData = { node: FlowNode; issues: Issue[]; readOnly: boolean; trace?: { at: number; handle?: string } | null };
@@ -240,8 +289,12 @@ export const SHORT: Record<NodeKind, string> = {
   whatsapp: "wa",
   crm_move: "move",
   crm_update: "upd",
+  task: "todo",
+  move_status: "move",
+  start_nurture: "nurture",
   wait: "wait",
   wait_event: "evt",
+  wait_meeting: "at",
   condition: "if",
   split: "ab",
   exit: "end",
@@ -282,7 +335,7 @@ const ISSUE_AR: Record<string, string> = {
   unpublished_email: "هذا البريد ليس له نص منشور",
   bad_branch: "مجموعة النسخ يجب أن تكون مجموعة وسوم مثل pain",
   reserved_tag: "هذا الوسم خاص بالرحلات ولا يمكن للتدفق كتابته",
-  bad_text: "نص الملاحظة من 1 إلى 1000 حرف",
+  bad_text: "النص فارغ أو أطول من المسموح",
   unknown_whatsapp: "القالب غير موجود في كتالوج واتساب",
   bad_wait: "حدد مدة انتظار صحيحة (حتى 180 يومًا)",
   bad_timeout: "مهلة غير صالحة",
@@ -292,6 +345,16 @@ const ISSUE_AR: Record<string, string> = {
   unknown_stage: "المرحلة غير موجودة في خريطة المراحل؛ زامن من Bitrix",
   bad_fields: "اختر حقلًا واحدًا على الأقل",
   bad_field: "حقل لا يمكن للتدفق كتابته أو قيمة طويلة",
+  // Sales journeys
+  unknown_email: "هذا البريد لا يمكن للرحلة إرساله",
+  needs_meeting: "هذه الخطوة تحتاج موعدًا، ولا موعد في هذه الرحلة",
+  not_here: "هذه الخطوة غير متاحة في هذه الرحلة",
+  bad_journey_tag: "اختر وسمًا من القائمة",
+  bad_variable: "متغير غير متاح في هذا النص",
+  bad_assignee: "المهمة للمندوب أو المدير",
+  bad_deadline: "الموعد النهائي من 1 إلى 720 ساعة عمل",
+  bad_move: "اختر الحالة التي ينتقل إليها العميل",
+  booking_link: "روابط الحجز الذاتي لم تعد مستخدمة",
 };
 
 export function issueText(issue: Issue, lang: "ar" | "en"): string {

@@ -344,6 +344,61 @@
     },
     {
       "method": "GET",
+      "path": "admin/crm/journeys",
+      "only": "b2b"
+    },
+    {
+      "method": "GET",
+      "path": "admin/crm/journeys/catalog",
+      "only": "b2b"
+    },
+    {
+      "method": "GET",
+      "path": "admin/crm/journeys/{key}",
+      "only": "b2b"
+    },
+    {
+      "method": "PUT",
+      "path": "admin/crm/journeys/{key}/draft",
+      "only": "b2b"
+    },
+    {
+      "method": "POST",
+      "path": "admin/crm/journeys/{key}/publish",
+      "only": "b2b"
+    },
+    {
+      "method": "POST",
+      "path": "admin/crm/journeys/{key}/reset",
+      "only": "b2b"
+    },
+    {
+      "method": "POST",
+      "path": "admin/crm/journeys/{key}/enabled",
+      "only": "b2b"
+    },
+    {
+      "method": "GET",
+      "path": "admin/crm/journeys/{key}/versions",
+      "only": "b2b"
+    },
+    {
+      "method": "POST",
+      "path": "admin/crm/journeys/{key}/restore/{version}",
+      "only": "b2b"
+    },
+    {
+      "method": "POST",
+      "path": "admin/crm/journeys/{key}/simulate",
+      "only": "b2b"
+    },
+    {
+      "method": "GET",
+      "path": "admin/crm/journeys/{key}/runs",
+      "only": "b2b"
+    },
+    {
+      "method": "GET",
       "path": "admin/identity/scopes",
       "only": "b2b"
     },
@@ -653,6 +708,61 @@
     {
       "method": "PATCH",
       "path": "admin/crm/bitrix/pipelines/{pipeline_id}",
+      "only": "b2b"
+    },
+    {
+      "method": "GET",
+      "path": "admin/crm/meetings",
+      "only": "b2b"
+    },
+    {
+      "method": "POST",
+      "path": "admin/crm/meetings",
+      "only": "b2b"
+    },
+    {
+      "method": "GET",
+      "path": "admin/crm/meetings/availability",
+      "only": "b2b"
+    },
+    {
+      "method": "PATCH",
+      "path": "admin/crm/meetings/{meeting_id}",
+      "only": "b2b"
+    },
+    {
+      "method": "POST",
+      "path": "admin/crm/meetings/{meeting_id}/cancel",
+      "only": "b2b"
+    },
+    {
+      "method": "GET",
+      "path": "admin/integrations/google/accounts",
+      "only": "b2b"
+    },
+    {
+      "method": "POST",
+      "path": "admin/integrations/google/connect",
+      "only": "b2b"
+    },
+    {
+      "method": "DELETE",
+      "path": "admin/integrations/google/accounts/{crm_user_id}",
+      "only": "b2b"
+    },
+    {
+      "method": "GET",
+      "path": "admin/crm/whatsapp/messages",
+      "only": "b2b"
+    },
+    {
+      "method": "POST",
+      "path": "admin/crm/whatsapp/messages/{key}/versions",
+      "only": "b2b"
+    },
+    {
+      "method": "POST",
+      "path": "admin/crm/whatsapp/messages/{key}/versions/{version}/restore",
       "only": "b2b"
     }
   ]

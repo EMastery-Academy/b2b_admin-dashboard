@@ -34,7 +34,11 @@ export type Capability =
   | "ai.use"
   | "webhooks.view"
   | "webhooks.manage"
-  | "stages.edit";
+  | "stages.edit"
+  | "meetings.view"
+  | "meetings.manage"
+  | "journeys.view"
+  | "journeys.edit";
 
 const MKT_R = ["admin:marketing:read", "admin:marketing:write"];
 const MKT_W = ["admin:marketing:write"];
@@ -73,6 +77,12 @@ const MATRIX: Record<Capability, Record<BackendKind, string[]>> = {
   "webhooks.manage": { prod: [], b2b: ["webhooks:manage"] },
   // Adding/renaming/deleting Bitrix stages and pipelines: b2b_backend only, integrations:admin.
   "stages.edit": { prod: [], b2b: ["integrations:admin"] },
+  // Google Meet scheduling: b2b_backend only.
+  "meetings.view": { prod: [], b2b: ["sales:read", "sales:write"] },
+  "meetings.manage": { prod: [], b2b: ["sales:write"] },
+  // The editable sales journeys: b2b_backend only.
+  "journeys.view": { prod: [], b2b: ["sales:read", "sales:write"] },
+  "journeys.edit": { prod: [], b2b: ["sales:write"] },
 };
 
 /** `*` grants all; `area:*` (or `admin:area:*`) grants every action of that area; otherwise exact. */

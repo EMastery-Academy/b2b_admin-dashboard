@@ -1,7 +1,7 @@
 import { Handle, Position, type Node, type NodeProps } from "@xyflow/react";
 
 import { useLang, useT } from "@/lib/i18n";
-import { GROUP_COLOR, HANDLES, HANDLE_LABEL, KIND_GROUP, KIND_LABEL, issueText, summary, type StepData } from "@/features/flows/model";
+import { GROUP_COLOR, HANDLES, HANDLE_LABEL, KIND_GROUP, KIND_LABEL, afterText, issueText, summary, type StepData } from "@/features/flows/model";
 
 /** One step on the canvas: coloured by its job, with one labelled exit per outcome. */
 export function StepNode({ data, selected }: NodeProps<Node<StepData>>) {
@@ -16,6 +16,7 @@ export function StepNode({ data, selected }: NodeProps<Node<StepData>>) {
   return (
     <div
       className="fl-node"
+      dir={lang === "ar" ? "rtl" : "ltr"}
       data-group={group}
       data-selected={selected || undefined}
       data-error={errors.length ? true : undefined}
@@ -25,7 +26,7 @@ export function StepNode({ data, selected }: NodeProps<Node<StepData>>) {
       {node.type !== "trigger" ? <Handle type="target" position={Position.Top} className="fl-handle" /> : null}
       <div className="fl-node__head">
         <span className="fl-node__kind">{t(label.ar, label.en)}</span>
-        {trace ? <span className="fl-node__trace">+{trace.at}{t("س", "h")}</span> : null}
+        {trace ? <span className="fl-node__trace">{afterText(trace.at, t)}</span> : null}
         {errors.length ? (
           <span className="fl-node__flag fl-node__flag--error" title={errors.map((e) => issueText(e, lang)).join("\n")}>
             {errors.length}

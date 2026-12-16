@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery } from "@tanstack/react-query";
 
 import { Alert, Badge, Button, Card, ErrorAlert, Field, Loading, PageHead } from "@/components/ui/kit";
@@ -14,6 +14,9 @@ import { useLang, useT } from "@/lib/i18n";
 import { Seg } from "@/features/crm/ui";
 import { CHANNEL_LABELS } from "@/features/crm/labels";
 import { STATUS_BADGE } from "@/features/flows/model";
+import { Toggle } from "@/features/flows/toggle";
+import { JourneysCard } from "@/features/journeys/journeys-card";
+import { journeyKeys, journeysApi } from "@/lib/api/journeys";
 
 type AutoRow = { key: string; offset_hours: number; action: string; message: string | null; branch: string | null; copy_ready: boolean | null; variants_ready: string[] };
 type Automation = { key: string; title: string; running: boolean; stop_tags: string[]; stop_intent: number | null; then: string | null; rows: AutoRow[] };
@@ -30,15 +33,17 @@ function offsetLabel(minutes: number, t: (ar: string, en?: string) => string): s
   return `${sign}${m}${t("د", "m")}`;
 }
 
-/** Custom flows (visual builder) and the built-in journeys (read-only, clonable). */
+/** The built-in journeys (editable in the builder) and custom flows. `?tab=custom` opens the second. */
 export default function FlowsPage() {
   const t = useT();
-  const [tab, setTab] = useState<"custom" | "builtin">("custom");
+  const [params, setParams] = useSearchParams();
+  const tab = params.get("tab") === "custom" ? "custom" : "builtin";
+  const setTab = (next: "custom" | "builtin") => setParams(next === "custom" ? { tab: next } : {}, { replace: true });
   return (
     <>
       <PageHead
         title={t("الأتمتة", "Automations")}
-        sub={t("تدفقات مخصصة تبنيها هنا، والرحلات المدمجة كما تعمل الآن.", "Custom flows you build here, and the built-in journeys as they run now.")}
+        sub={t("رحلات العملاء الجاهزة، وتدفقات مخصصة تبنيها بنفسك.", "The ready-made customer journeys, and custom flows you build yourself.")}
       />
       <div className="b2b-toolbar">
         <Seg
@@ -46,8 +51,8 @@ export default function FlowsPage() {
           value={tab}
           onChange={setTab}
           options={[
-            { value: "custom", label: t("تدفقات مخصصة", "Custom flows") },
             { value: "builtin", label: t("الرحلات المدمجة", "Built-in journeys") },
+            { value: "custom", label: t("تدفقات مخصصة", "Custom flows") },
           ]}
         />
       </div>
@@ -308,31 +313,29 @@ function Automations({ data: a }: { data: AutomationsOut }) {
   );
 }
 
-function Toggle({ checked, label, disabled, onChange }: { checked: boolean; label: string; disabled?: boolean; onChange: (on: boolean) => void }) {
-  return (
-    <label className="fl-toggle" title={label}>
-      <input type="checkbox" role="switch" aria-label={label} checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
-      <span aria-hidden="true" />
-    </label>
-  );
-}
-
 function BuiltIn() {
   const t = useT();
   const lang = useLang();
   const autos = useQuery({ queryKey: crmKeys.automations, queryFn: () => crm.automations() as Promise<AutomationsOut> });
-  const matrix = useQuery({ queryKey: crmKeys.matrix, queryFn: () => crm.matrix() as Promise<MatrixOut> });
+  const canJourneys = useCan("journeys.view");
+  const journeys = useQuery({ queryKey: journeyKeys.list, queryFn: journeysApi.list, enabled: canJourneys });
+  // Once the journeys are editable, the fixed table would only repeat their original version.
+  const showMatrix = !canJourneys || journeys.isError || journeys.data?.active === false;
+  const matrix = useQuery({ queryKey: crmKeys.matrix, queryFn: () => crm.matrix() as Promise<MatrixOut>, enabled: showMatrix });
   const a = autos.data as AutomationsOut | undefined;
   const m = matrix.data as MatrixOut | undefined;
 
   return (
     <>
+      {canJourneys ? journeys.isLoading ? <Loading /> : <ErrorAlert error={journeys.error} /> : null}
+      {journeys.data ? <JourneysCard {...journeys.data} /> : null}
+
       <Card title={t("الأتمتة التسويقية", "Marketing automations")}>
         {autos.isLoading ? <Loading /> : <ErrorAlert error={autos.error} />}
         {a ? <Automations data={a} /> : null}
       </Card>
 
-      <Card title={t("مصفوفة رحلة أكاديمية المبيعات", "Sales Academy journey matrix")} className="b2b-section" flush>
+      {showMatrix ? <Card title={t("مصفوفة رحلة أكاديمية المبيعات", "Sales Academy journey matrix")} className="b2b-section" flush>
         {matrix.isLoading ? <Loading /> : <ErrorAlert error={matrix.error} />}
         {m ? (
           <>
@@ -356,7 +359,7 @@ function BuiltIn() {
             </table>
           </>
         ) : null}
-      </Card>
+      </Card> : null}
     </>
   );
 }

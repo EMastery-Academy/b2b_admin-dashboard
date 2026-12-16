@@ -48,7 +48,7 @@ export const BLOCKS: BlockSpec[] = [
       f("url", "الرابط", "Link", "url", { required: true }),
       f("style", "اللون", "Style", "choice", { options: BUTTON_STYLES }),
     ],
-    make: () => ({ type: "button", label: "احجز موعدك", url: "{booking_url}", style: "coral" }),
+    make: () => ({ type: "button", label: "أرسلوا الوقت المناسب لكم", url: "{reply_url}", style: "coral" }),
   },
   {
     type: "signature", label: { ar: "توقيع", en: "Signature" }, icon: "edit",
@@ -77,7 +77,7 @@ export const BLOCKS: BlockSpec[] = [
     type: "links", label: { ar: "روابط", en: "Links" }, icon: "link",
     hint: { ar: "يختفي الرابط إذا كان وسمه فارغًا", en: "A link whose tag is empty is dropped" },
     fields: [f("items", "الروابط", "Links", "url_pairs", { required: true })],
-    make: () => ({ type: "links", items: [["احجز موعدك", "{booking_url}"]] }),
+    make: () => ({ type: "links", items: [["أرسلوا الوقت المناسب لكم", "{reply_url}"]] }),
   },
   {
     type: "numbered", label: { ar: "قائمة مرقّمة", en: "Numbered list" }, icon: "list",
