@@ -17,12 +17,11 @@ import {
   type PageRep,
 } from "@/lib/api/crm";
 import { useCan } from "@/lib/auth/store";
-import { formatDateTime, formatNumber } from "@/lib/format";
 import { useT } from "@/lib/i18n";
 import { Seg } from "@/features/crm/ui";
 import { needsProblem, useAutosave, type SaveState } from "@/features/needs/autosave";
 import { FormEditor } from "@/features/needs/form-editor";
-import { NeedsExportButtons } from "@/features/needs/exports";
+import { AnswersPanel } from "@/features/needs/answers";
 
 type Tab = "brand" | "content" | "form" | "answers";
 
@@ -249,7 +248,7 @@ function Editor({ config }: { config: PageConfig }) {
             </Card>
           ) : null}
 
-          {tab === "answers" ? <AnswersPanel hash={config.hash} canEdit={canEdit} /> : null}
+          {tab === "answers" ? <AnswersPanel hash={config.hash} /> : null}
         </fieldset>
 
         {config.url ? <CompanyPreview url={config.url} draft={previewDraft} /> : <Empty text={t("لا يوجد رابط للمعاينة.", "No link to preview.")} />}
@@ -490,105 +489,6 @@ function LinkBrand({ onLink }: { onLink: (id: string) => Promise<unknown> }) {
 }
 
 // ---------------------------------------------------------------- answers
-
-function AnswersPanel({ hash, canEdit }: { hash: string; canEdit: boolean }) {
-  const t = useT();
-  const client = useQueryClient();
-  const [reopening, setReopening] = useState(false);
-  const answers = useQuery({ queryKey: crmKeys.needsAnswers(hash), queryFn: () => crm.needsAnswers(hash), refetchInterval: 30_000 });
-  const reopen = useMutation({
-    mutationFn: () => crm.reopenNeeds(hash),
-    onSuccess: () => {
-      setReopening(false);
-      toast.success(t("فُتح النموذج للتعديل", "The form is open again"), t("يستطيع العميل التعديل والإرسال من جديد.", "The company can edit and submit again."));
-      void client.invalidateQueries({ queryKey: crmKeys.needsAnswers(hash) });
-      void client.invalidateQueries({ queryKey: crmKeys.pages });
-    },
-  });
-  if (answers.isLoading) return <Loading />;
-  const a = answers.data;
-  if (!a) return <ErrorAlert error={answers.error} />;
-  const status =
-    a.status === "submitted"
-      ? { ar: "أُرسل", en: "Submitted", tone: "success" as const }
-      : a.status === "draft"
-        ? { ar: "قيد التعبئة", en: "In progress", tone: "info" as const }
-        : { ar: "لم يبدأ", en: "Not started", tone: "neutral" as const };
-  return (
-    <Card
-      title={t("إجابات الشركة", "The company's answers")}
-      actions={
-        <span className="ne-actions">
-          <NeedsExportButtons hash={hash} />
-          {canEdit && a.status === "submitted" ? <Button kind="soft" sm icon="refresh" label={t("إعادة فتح", "Reopen")} onClick={() => setReopening(true)} /> : null}
-        </span>
-      }
-    >
-      <div className="ne-status">
-        <Badge def={{ label: { ar: status.ar, en: status.en }, tone: status.tone }} />
-        <span className="pg-progress">
-          <span className="pg-progress__bar"><span style={{ width: `${a.progress_pct}%` }} /></span>
-          <span className="ma-num">{formatNumber(a.progress_pct)}٪</span>
-        </span>
-        {a.respondent_name ? <span>{a.respondent_name}</span> : null}
-        {a.respondent_email ? <span className="b2b-mono" dir="ltr">{a.respondent_email}</span> : null}
-        {a.submitted_at ? <span className="b2b-muted">{t("أُرسل", "Submitted")} {formatDateTime(a.submitted_at)}</span> : a.updated_at ? <span className="b2b-muted">{t("آخر حفظ", "Last saved")} {formatDateTime(a.updated_at)}</span> : null}
-      </div>
-      {a.status === "draft" && a.step ? (
-        <p className="ne-stopped">
-          {t("توقّف العميل عند", "The company stopped at")} <strong>{a.step.title}</strong>{" "}
-          <span className="ma-num b2b-muted">({t(`الخطوة ${formatNumber(a.step.index)} من ${formatNumber(a.step.total)}`, `step ${a.step.index} of ${a.step.total}`)})</span>
-        </p>
-      ) : null}
-      <ErrorAlert error={reopen.error} />
-
-      <ol className="ne-steps">
-        {a.steps.map((s) => (
-          <li
-            key={s.id}
-            className={[s.total && s.answered === s.total ? "is-done" : s.answered ? "is-started" : "", a.status === "draft" && a.step?.id === s.id ? "is-current" : ""].filter(Boolean).join(" ") || undefined}
-            aria-current={a.status === "draft" && a.step?.id === s.id ? "step" : undefined}
-          >
-            <span>{s.title}</span>
-            <span className="ma-num b2b-muted">
-              {formatNumber(s.answered)}/{formatNumber(s.total)}
-            </span>
-          </li>
-        ))}
-      </ol>
-
-      {a.sections.length ? (
-        a.sections.map((block, k) => (
-          <section key={k} className="ne-answers">
-            <h3 className="ne-h">
-              <span className="nf-step__no">{block.section}</span> {block.title}
-            </h3>
-            <dl>
-              {block.items.map((item, j) => (
-                <div key={j}>
-                  <dt>{item.label}</dt>
-                  <dd>{item.value}</dd>
-                </div>
-              ))}
-            </dl>
-          </section>
-        ))
-      ) : (
-        <Empty text={t("لا توجد إجابات بعد.", "No answers yet.")} />
-      )}
-
-      <ConfirmModal
-        open={reopening}
-        onOpenChange={setReopening}
-        title={t("إعادة فتح النموذج؟", "Reopen the form?")}
-        message={t("يستطيع العميل تعديل إجاباته وإرسالها من جديد، ويصل إشعار جديد عند الإرسال.", "The company can change its answers and submit again; a new notice comes on submit.")}
-        confirmLabel={t("إعادة فتح", "Reopen")}
-        loading={reopen.isPending}
-        onConfirm={() => reopen.mutate()}
-      />
-    </Card>
-  );
-}
 
 // ---------------------------------------------------------------- preview
 

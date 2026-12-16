@@ -379,7 +379,7 @@ function AddQuestion({ onAdd }: { onAdd: (q: NeedsQuestion) => void }) {
         icon="plus"
         label={t("إضافة سؤال", "Add question")}
         onClick={() => {
-          const q: NeedsQuestion = { id: newId("c"), type, label: t("سؤال جديد", "New question") };
+          const q: NeedsQuestion = { id: newId("c"), type, label: t("سؤال جديد", "New question"), required: true };
           if (CHOICE.has(type)) q.options = [{ value: newId("o"), label: t("الخيار الأول", "First option") }, { value: newId("o"), label: t("الخيار الثاني", "Second option") }];
           onAdd(q);
         }}

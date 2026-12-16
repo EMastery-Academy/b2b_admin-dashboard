@@ -263,6 +263,8 @@ export type NeedsStatus = {
   updated_at: string | null;
   respondent_name?: string | null;
   step?: NeedsStopAt | null;
+  people?: number;
+  versions?: number;
 };
 
 export type NeedsExportFormat = "pdf" | "xlsx" | "csv";
@@ -370,21 +372,45 @@ export type PageConfigPatch = {
 
 export type BrandPatch = { base_revision: number; company?: string; website?: string | null; primary?: string | null; accent?: string | null; ink?: string | null; font?: string };
 
+/** One sent version, or one person's unsent working copy. */
+export type NeedsPick = { kind: "version" | "draft"; id: string };
+export type NeedsVersion = { version_id: string; version: number; submitted_at: string; progress_pct: number };
+export type NeedsDraft = { response_id: string; updated_at: string; progress_pct: number; step: NeedsStopAt | null };
+/** Someone at the company who filled the form (same email = same person). */
+export type NeedsPerson = {
+  id: string;
+  name: string | null;
+  email: string | null;
+  phone: string | null;
+  job_title: string | null;
+  last_activity_at: string;
+  /** Opens this person's own answers; null when there is none to give. */
+  personal_url: string | null;
+  versions: NeedsVersion[];
+  drafts: NeedsDraft[];
+};
+export type NeedsAnswerItem = { id: string; code: string | null; label: string; value: string | null; required: boolean; changed?: boolean; previous?: string | null };
+
 export type NeedsAnswers = {
   hash: string;
   company: string | null;
+  people: NeedsPerson[];
+  totals: { people: number; versions: number; drafts: number };
+  /** What the fields below describe; null when nobody started. */
+  selected: (NeedsPick & { version: number | null; compared_to: number | null }) | null;
   status: "new" | "draft" | "submitted";
   progress_pct: number;
-  current_step: string | null;
   step?: NeedsStopAt | null;
   submitted_at: string | null;
   updated_at: string | null;
   respondent_name: string | null;
   respondent_email: string | null;
-  steps: { id: string; title: string; answered: number; total: number }[];
-  sections: { section: string; title: string; items: { label: string; value: string }[] }[];
-  answers: Record<string, unknown>;
+  respondent_phone: string | null;
+  respondent_job_title: string | null;
+  sections: { step_id: string; section: string; title: string; answered: number; total: number; items: NeedsAnswerItem[] }[];
 };
+
+const pickQuery = (pick?: NeedsPick | null) => (pick ? { [pick.kind === "version" ? "version_id" : "response_id"]: pick.id } : {});
 
 export type NeedsTemplate = { doc: NeedsDoc; revision: number; custom: boolean; updated_at: string | null; updated_by: string | null };
 
@@ -510,14 +536,14 @@ export const crm = {
   pageConfig: (hash: string) => apiGet<PageConfig>(`${C}/pages/{page_hash}/config`, { path: { page_hash: hash } }),
   savePageConfig: (hash: string, patch: PageConfigPatch) => apiPatch<PageConfig>(`${C}/pages/{page_hash}/config`, { path: { page_hash: hash }, body: patch }),
   resetPageForm: (hash: string, base_revision: number) => apiPost<PageConfig>(`${C}/pages/{page_hash}/form/reset`, { path: { page_hash: hash }, body: { base_revision } }),
-  needsAnswers: (hash: string) => apiGet<NeedsAnswers>(`${C}/pages/{page_hash}/needs`, { path: { page_hash: hash } }),
-  /** PDF / Excel / CSV of a needs page (blank form when nothing is saved yet). */
-  needsExport: async (hash: string, format: NeedsExportFormat) => {
-    const res = await apiRaw("GET", `${C}/pages/{page_hash}/needs/export`, { path: { page_hash: hash }, query: { format } });
+  needsAnswers: (hash: string, pick?: NeedsPick | null) =>
+    apiGet<NeedsAnswers>(`${C}/pages/{page_hash}/needs`, { path: { page_hash: hash }, query: pickQuery(pick) }),
+  /** PDF / Excel / CSV of one version or draft (default: the latest version; the blank form when nobody started). */
+  needsExport: async (hash: string, format: NeedsExportFormat, pick?: NeedsPick | null) => {
+    const res = await apiRaw("GET", `${C}/pages/{page_hash}/needs/export`, { path: { page_hash: hash }, query: { format, ...pickQuery(pick) } });
     const name = /filename="?([^";]+)"?/.exec(res.headers.get("Content-Disposition") ?? "")?.[1];
     return { blob: await res.blob(), filename: name ?? `needs-${hash}.${format}` };
   },
-  reopenNeeds: (hash: string) => apiPost<Json>(`${C}/pages/{page_hash}/needs/reopen`, { path: { page_hash: hash } }),
   brands: () => apiGet<{ items: CompanyBrand[]; fonts: string[] }>(`${C}/brands`),
   brand: (id: string) => apiGet<CompanyBrand>(`${C}/brands/{brand_id}`, { path: { brand_id: id } }),
   saveBrand: (id: string, patch: BrandPatch) => apiPut<CompanyBrand>(`${C}/brands/{brand_id}`, { path: { brand_id: id }, body: patch }),
@@ -568,7 +594,7 @@ export const crmKeys = {
   pages: ["crm", "pages"] as const,
   pageCandidates: (kind: string, q: string) => ["crm", "page-candidates", kind, q] as const,
   pageConfig: (hash: string) => ["crm", "page-config", hash] as const,
-  needsAnswers: (hash: string) => ["crm", "needs-answers", hash] as const,
+  needsAnswers: (hash: string, pick?: NeedsPick | null) => ["crm", "needs-answers", hash, pick?.id ?? "latest"] as const,
   brands: ["crm", "brands"] as const,
   needsTemplate: ["crm", "needs-template"] as const,
   leadFacets: ["crm", "lead-facets"] as const,

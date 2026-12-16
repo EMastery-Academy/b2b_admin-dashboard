@@ -1,7 +1,7 @@
 import { useMutation } from "@tanstack/react-query";
 
 import { Button, ErrorAlert } from "@/components/ui/kit";
-import { crm, type NeedsExportFormat } from "@/lib/api/crm";
+import { crm, type NeedsExportFormat, type NeedsPick } from "@/lib/api/crm";
 import { useT } from "@/lib/i18n";
 
 function save(blob: Blob, filename: string) {
@@ -13,11 +13,11 @@ function save(blob: Blob, filename: string) {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-/** PDF + Excel downloads of a company's needs answers (server-built, in the company's brand). */
-export function NeedsExportButtons({ hash, compact = false }: { hash: string; compact?: boolean }) {
+/** PDF + Excel of one version (default: the latest), server-built in the company's brand. */
+export function NeedsExportButtons({ hash, pick, compact = false }: { hash: string; pick?: NeedsPick | null; compact?: boolean }) {
   const t = useT();
   const run = useMutation({
-    mutationFn: (format: NeedsExportFormat) => crm.needsExport(hash, format),
+    mutationFn: (format: NeedsExportFormat) => crm.needsExport(hash, format, pick),
     onSuccess: ({ blob, filename }) => save(blob, filename),
   });
   const busy = run.isPending ? run.variables : null;

@@ -471,11 +471,6 @@
       "only": "b2b"
     },
     {
-      "method": "POST",
-      "path": "admin/crm/pages/{page_hash}/needs/reopen",
-      "only": "b2b"
-    },
-    {
       "method": "GET",
       "path": "admin/crm/brands",
       "only": "b2b"

@@ -21,7 +21,13 @@ function NeedsCell({ page }: { page: CompanyPage }) {
   const t = useT();
   const n = page.needs;
   if (page.kind !== "needs" || !n) return <span className="b2b-muted">—</span>;
-  const who = n.respondent_name ? <span className="pg-needs__step b2b-muted">{n.respondent_name}</span> : null;
+  const several = (n.people ?? 0) > 1 || (n.versions ?? 0) > 1;
+  const who = n.respondent_name || several ? (
+    <span className="pg-needs__step b2b-muted">
+      {n.respondent_name}
+      {several ? ` · ${t(`أشخاص: ${n.people ?? 1}، نسخ: ${n.versions ?? 0}`, `people: ${n.people ?? 1}, versions: ${n.versions ?? 0}`)}` : null}
+    </span>
+  ) : null;
   if (n.status === "submitted")
     return (
       <span className="pg-needs">
