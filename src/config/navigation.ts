@@ -23,6 +23,7 @@ export const navigation: NavModule[] = [
           { href: "/overview", title: { ar: "نظرة عامة", en: "Overview" }, capability: "overview.view" },
           { href: "/pipeline", title: { ar: "مسار العملاء", en: "Pipeline" }, capability: "pipeline.view" },
           { href: "/deals", title: { ar: "الصفقات", en: "Deals" }, capability: "pipeline.view" },
+          { href: "/meetings", title: { ar: "الاجتماعات", en: "Meetings" }, capability: "meetings.view" },
         ],
       },
       {

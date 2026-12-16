@@ -227,7 +227,7 @@ function Conditions({ block, onChange }: { block: Block; onChange: (b: Block) =>
       <div className="es-row es-row--2">
         <label className="ma-field es-field">
           <span className="ma-label">{t("يظهر فقط إذا وُجد", "Only when this has a value")}</span>
-          <input className="ma-input es-input" dir="ltr" list={list} value={block.when ?? ""} onChange={(e) => set("when", e.target.value)} placeholder="booking_url" />
+          <input className="ma-input es-input" dir="ltr" list={list} value={block.when ?? ""} onChange={(e) => set("when", e.target.value)} placeholder="meeting_link" />
         </label>
         <label className="ma-field es-field">
           <span className="ma-label">{t("يختفي إذا وُجد", "Hidden when this has a value")}</span>

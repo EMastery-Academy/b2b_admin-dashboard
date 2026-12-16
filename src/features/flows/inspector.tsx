@@ -30,7 +30,6 @@ export function Inspector({ node, catalog, issues, readOnly, onChange, onDelete 
     onChange(next);
   };
   const id = (name: string) => `fl-${node.id}-${name}`;
-  const label = KIND_LABEL[node.type];
   const needsStages = node.type === "crm_move" || p.on === "stage";
   const stageRows = useQuery({ queryKey: crmKeys.stages, queryFn: crm.stages, enabled: needsStages, staleTime: 60_000 });
   const stageOptions: [string, string][] = [
@@ -47,20 +46,7 @@ export function Inspector({ node, catalog, issues, readOnly, onChange, onDelete 
     <Field id={id(name)} label={title} value={String(p[name] ?? "")} options={stageOptions} hint={hint} onChange={(v) => set({ [name]: v })} />
   );
 
-  const yesNo = (name: string, value: boolean, title: string) => (
-    <div className="ma-field">
-      <span className="ma-label">{title}</span>
-      <Seg
-        label={title}
-        value={value ? "yes" : "no"}
-        onChange={(v) => set({ [name]: v === "yes" })}
-        options={[
-          { value: "yes", label: t("نعم", "Yes") },
-          { value: "no", label: t("لا", "No") },
-        ]}
-      />
-    </div>
-  );
+  const yesNo = (name: string, value: boolean, title: string) => <YesNo label={title} value={value} onChange={(v) => set({ [name]: v })} />;
 
   const onValue = (allowed: string[]) => {
     const on = String(p.on ?? allowed[0]);
@@ -212,6 +198,14 @@ export function Inspector({ node, catalog, issues, readOnly, onChange, onDelete 
       break;
   }
 
+  return <StepPanel node={node} issues={issues} readOnly={readOnly} onDelete={onDelete}>{body}</StepPanel>;
+}
+
+/** The frame every step's settings sit in: its name, its problems, and delete. */
+export function StepPanel({ node, issues, readOnly, onDelete, after, children }: { node: FlowNode; issues: Issue[]; readOnly: boolean; onDelete: () => void; after?: React.ReactNode; children: React.ReactNode }) {
+  const t = useT();
+  const lang = useLang();
+  const label = KIND_LABEL[node.type];
   return (
     <div className="fl-inspector">
       <div className="fl-inspector__head">
@@ -225,10 +219,29 @@ export function Inspector({ node, catalog, issues, readOnly, onChange, onDelete 
           ))}
         </ul>
       ) : null}
-      <fieldset disabled={readOnly} className="fl-fieldset">{body}</fieldset>
+      <fieldset disabled={readOnly} className="fl-fieldset">{children}</fieldset>
+      {after}
       {!readOnly && node.type !== "trigger" ? (
         <Button kind="ghost" sm icon="trash" label={t("حذف الخطوة", "Delete step")} onClick={onDelete} />
       ) : null}
+    </div>
+  );
+}
+
+export function YesNo({ label, value, onChange }: { label: string; value: boolean; onChange: (v: boolean) => void }) {
+  const t = useT();
+  return (
+    <div className="ma-field">
+      <span className="ma-label">{label}</span>
+      <Seg
+        label={label}
+        value={value ? "yes" : "no"}
+        onChange={(v) => onChange(v === "yes")}
+        options={[
+          { value: "yes", label: t("نعم", "Yes") },
+          { value: "no", label: t("لا", "No") },
+        ]}
+      />
     </div>
   );
 }

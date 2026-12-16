@@ -82,7 +82,7 @@ export default function RunsPage() {
           fetchPage={(p) => crm.steps({ offset: p.offset, limit: p.limit, ...p.filters })}
           refreshOnFocus
           filters={[
-            { key: "kind", label: t("النوع", "Kind"), options: ["lead", "deal", "sequence", "nurture", "marketing"].map((v) => ({ value: v, label: v })) },
+            { key: "kind", label: t("النوع", "Kind"), options: ["lead", "deal", "journey", "sequence", "nurture", "marketing"].map((v) => ({ value: v, label: v })) },
             { key: "action", label: t("الإجراء", "Action"), options: [{ value: "email", label: t("بريد", "Email") }, { value: "whatsapp", label: t("واتساب", "WhatsApp") }, { value: "task", label: t("مهمة", "Task") }, { value: "tag", label: t("وسم", "Tag") }] },
             { key: "status", label: t("الحالة", "Status"), options: ["succeeded", "failed", "skipped", "pending"].map((v) => ({ value: v, label: v })) },
           ]}

@@ -13,6 +13,7 @@ import { useLang, useT } from "@/lib/i18n";
 import { CHANNEL_LABELS, sourceLabel, stageLabel } from "@/features/crm/labels";
 import { tagText } from "@/features/crm/tags";
 import { EditDetailsModal, PipelineModal } from "@/features/crm/record-controls";
+import { MeetingCard } from "@/features/meetings/meeting-card";
 import { ShortId, StatusBadge, SegmentChips, TagChips } from "@/features/crm/ui";
 
 export default function LeadDetailPage() {
@@ -21,6 +22,8 @@ export default function LeadDetailPage() {
   const { leadId = "" } = useParams();
   const client = useQueryClient();
   const canWrite = useCan("pipeline.act");
+  const canSeeMeetings = useCan("meetings.view");
+  const canManageMeetings = useCan("meetings.manage");
 
   const detail = useQuery({ queryKey: crmKeys.lead(leadId), queryFn: () => crm.lead(leadId), enabled: Boolean(leadId) });
   const stageRows = useQuery({ queryKey: crmKeys.stages, queryFn: crm.stages, staleTime: 60_000 });
@@ -58,7 +61,11 @@ export default function LeadDetailPage() {
       ) : null}
       {canWrite && !deleted && lead.bitrix_lead_id ? <LeadControls leadId={leadId} bitrixLeadId={lead.bitrix_lead_id} bitrixDealId={lead.bitrix_deal_id} /> : null}
 
-      <div className="b2b-grid b2b-grid--2">
+      {canSeeMeetings && !deleted && lead.bitrix_lead_id ? (
+        <MeetingCard leadId={leadId} bitrixLeadId={lead.bitrix_lead_id} bitrixDealId={lead.bitrix_deal_id} canManage={canManageMeetings} />
+      ) : null}
+
+      <div className="b2b-grid b2b-grid--2 b2b-section">
         <Card title={t("بيانات العميل", "Lead")}>
           <Dl
             rows={[

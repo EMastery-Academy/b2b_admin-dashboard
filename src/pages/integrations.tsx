@@ -9,6 +9,7 @@ import { useAuth, useCan } from "@/lib/auth/store";
 import { formatDateTime, formatNumber } from "@/lib/format";
 import { useT } from "@/lib/i18n";
 import { webhooks } from "@/lib/api/webhooks";
+import { GoogleHostsCard } from "@/features/meetings/google-hosts";
 import { JsonView, KeyValues, StatusBadge } from "@/features/crm/ui";
 
 type Pending = { kind: "setup" | "ac" | "reconcile"; preview?: Json };
@@ -19,6 +20,8 @@ export default function IntegrationsPage() {
   const kind = useAuth((s) => s.kind) ?? "prod";
   const canManage = useCan("integrations.manage");
   // Replaying a CRM webhook exists on b2b_backend only (webhooks hub); AC signals are never replayed.
+  const canSeeMeetings = useCan("meetings.view");
+  const canManageMeetings = useCan("meetings.manage");
   const canReplay = useCan("webhooks.manage") && kind === "b2b";
   const replay = useMutation({
     mutationFn: (id: string) => webhooks.replay(id),
@@ -54,7 +57,7 @@ export default function IntegrationsPage() {
     <>
       <PageHead
         title={t("التكاملات", "Integrations")}
-        sub={t("Bitrix وActiveCampaign وصحة الـ webhooks", "Bitrix, ActiveCampaign and webhook health")}
+        sub={t("Bitrix وActiveCampaign وGoogle Meet وصحة الـ webhooks", "Bitrix, ActiveCampaign, Google Meet and webhook health")}
         actions={
           canManage ? (
             <div className="b2b-toolbar" style={{ margin: 0 }}>
@@ -84,6 +87,8 @@ export default function IntegrationsPage() {
           <KeyValues data={ac.data} />
         </Card>
       </div>
+
+      {canSeeMeetings ? <GoogleHostsCard canManage={canManageMeetings} /> : null}
 
       <Card title={t("صحة الـ webhooks (آخر 24 ساعة)", "Webhook health (last 24 h)")} className="b2b-section">
         {health.length ? (

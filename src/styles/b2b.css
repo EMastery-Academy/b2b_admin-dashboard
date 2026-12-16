@@ -309,3 +309,64 @@
 .nf-add { display: flex; gap: var(--space-2); align-items: center; }
 .nf-add > select { max-width: 200px; }
 .nf-note { margin: 0; font-size: 12.5px; }
+
+/* ---------- Meetings ---------- */
+.mt-grid { display: grid; gap: var(--space-3); grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); }
+.mt-slots { margin-block: var(--space-4); display: grid; gap: var(--space-2); }
+.mt-slots[aria-busy="true"] .mt-slots__list { opacity: .6; }
+.mt-slots__list { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.mt-slot { justify-content: center; min-width: 68px; font-variant-numeric: tabular-nums; direction: ltr; }
+.mt-slot[data-busy] { color: var(--text-muted); text-decoration: line-through; }
+.mt-slot[data-busy][aria-pressed="true"] { color: var(--surface); }
+.mt-check { display: inline-flex; align-items: center; gap: var(--space-2); min-height: 32px; cursor: pointer; }
+.mt-check input { width: 18px; height: 18px; accent-color: var(--text); }
+.mt-more { margin-block-start: var(--space-3); }
+.mt-more summary { cursor: pointer; font-size: 14px; font-weight: 500; padding-block: var(--space-2); }
+.mt-more__body { display: grid; gap: var(--space-3); padding-block-start: var(--space-2); }
+.mt-summary { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center; justify-content: space-between; margin-block-start: var(--space-4); padding-block-start: var(--space-4); border-block-start: 1px solid var(--line); }
+.mt-summary p { margin: 0; flex: 1 1 280px; line-height: 1.7; }
+.mt-summary__actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.mt-current p { margin: 0 0 var(--space-1); }
+.mt-current__when { font-size: 18px; font-weight: 600; }
+.mt-link { display: inline-flex; align-items: center; gap: var(--space-1); }
+.mt-history { display: grid; gap: var(--space-2); list-style: none; margin: 0; padding: 0; }
+.mt-hosts { display: grid; list-style: none; margin: var(--space-3) 0 0; padding: 0; }
+.mt-hosts li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); padding-block: var(--space-3); border-block-start: 1px solid var(--line); }
+.mt-hosts li > div:first-child { flex: 1 1 220px; }
+.mt-hosts__mail { display: block; width: fit-content; color: var(--text-muted); }
+.mt-hosts__actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+
+/* ---------- WhatsApp texts ---------- */
+.wa-list { list-style: none; margin: 0; padding: 0; }
+.wa-list li { border-block-end: 1px solid var(--line); }
+.wa-list li:last-child { border-block-end: 0; }
+.wa-row { display: grid; gap: var(--space-1); width: 100%; padding: var(--space-3) var(--space-2); background: none; border: 0; color: inherit; font: inherit; text-align: start; cursor: pointer; border-radius: var(--radius-control); }
+.wa-row:hover { background: var(--fill-soft); }
+.wa-row__head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.wa-row__text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; line-height: 1.7; }
+.wa-edit { display: grid; gap: var(--space-4); grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); }
+.wa-edit .ma-textarea { width: 100%; line-height: 1.8; }
+.wa-preview { padding: var(--space-4); border-radius: var(--radius-card); background: #e7ddd3; }
+.wa-bubble { margin: 0; max-width: 34ch; padding: 10px 12px; border-radius: 10px; background: #fff; color: #111b21; font-size: 14.5px; line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; }
+.wa-history { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-3); }
+.wa-history li { border-block-start: 1px solid var(--line); padding-block-start: var(--space-3); }
+.wa-history__text { margin: var(--space-2) 0 0; white-space: pre-wrap; line-height: 1.7; }
+
+/* sales journeys */
+.jr-list { list-style: none; padding: 0; margin: 0; }
+.jr-row { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center; justify-content: space-between; padding-block: var(--space-3); border-block-start: 1px solid var(--line); }
+.jr-row__main { flex: 1 1 280px; min-width: 0; }
+.jr-row__main p { margin: 4px 0 0; font-size: 14px; }
+.jr-row__head, .jr-row__actions { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
+.jr-text { white-space: pre-wrap; font-size: 13px; line-height: 1.7; background: var(--surface-alt); border-radius: var(--radius-tag); padding: 10px 12px; margin: 0; }
+.jr-edit { margin: 0 0 var(--space-3); }
+.jr-scroll { overflow-x: auto; }
+
+/* the builder: the minimap stays out of the way, and on a phone the steps are chips above the canvas */
+.fl-canvas .react-flow__minimap svg { width: 96px; height: 110px; }
+@media (max-width: 1100px) {
+  .fl-palette { display: flex; flex-wrap: wrap; gap: 6px; }
+  .fl-palette h3, .fl-palette p { flex: 1 0 100%; margin: 0; }
+  .fl-palette__item { width: auto; margin: 0; }
+  .fl-canvas .react-flow__minimap { display: none; }
+}

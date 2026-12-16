@@ -1,70 +1,23 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-
-import { useAutomationSwitches } from "@/features/flows/automation-switches";
-import {
-  Background,
-  Controls,
-  MiniMap,
-  ReactFlow,
-  ReactFlowProvider,
-  addEdge,
-  useEdgesState,
-  useNodesState,
-  type Connection,
-  type Edge,
-  type Node,
-} from "@xyflow/react";
-import "@xyflow/react/dist/style.css";
+import { ReactFlowProvider } from "@xyflow/react";
 
 import { Alert, Badge, Button, Card, ErrorAlert, Field, Loading, PageHead } from "@/components/ui/kit";
 import { ConfirmModal } from "@/components/ui/confirm-modal";
 import { Modal } from "@/components/ui/modal";
 import { toast } from "@/components/ui/toast";
-import { ApiError } from "@/lib/api/client";
 import { crm } from "@/lib/api/crm";
-import {
-  flowKeys,
-  flowsApi,
-  type FlowDetail,
-  type FlowGraph,
-  type Issue,
-  type NodeKind,
-  type SimEvent,
-  type SimResult,
-} from "@/lib/api/flows";
+import { flowKeys, flowsApi, type FlowDetail, type FlowGraph, type Issue, type SimEvent, type SimResult } from "@/lib/api/flows";
 import { useCan } from "@/lib/auth/store";
 import { formatDateTime } from "@/lib/format";
 import { useLang, useT } from "@/lib/i18n";
 import { StatusBadge } from "@/features/crm/ui";
+import { useAutomationSwitches } from "@/features/flows/automation-switches";
+import { GraphBuilder, SimTrace } from "@/features/flows/builder";
 import { Inspector } from "@/features/flows/inspector";
-import {
-  GROUP_COLOR,
-  HANDLES,
-  HANDLE_LABEL,
-  KIND_GROUP,
-  KIND_LABEL,
-  ON_LABEL,
-  PALETTE,
-  SHORT,
-  STATUS_BADGE,
-  defaults,
-  edgeOf,
-  fromFlow,
-  issueText,
-  newId,
-  toFlow,
-  type StepData,
-} from "@/features/flows/model";
-import { NODE_TYPES } from "@/features/flows/node-types";
-
-function problem(error: unknown): { status: number; errors: Issue[]; current?: number; message: string } | null {
-  if (!(error instanceof ApiError)) return null;
-  const d = error.details.detail as { errors?: Issue[]; current_revision?: number; message?: string } | string | undefined;
-  if (typeof d === "object" && d) return { status: error.status, errors: d.errors ?? [], current: d.current_revision, message: d.message ?? error.message };
-  return { status: error.status, errors: [], message: typeof d === "string" ? d : error.message };
-}
+import { ON_LABEL, PALETTE, STATUS_BADGE } from "@/features/flows/model";
+import { problem, useGraphEditor, useSaveGuard } from "@/features/flows/use-graph-editor";
 
 /** `/flows/:flowId` (custom flow) and `/flows/builtin/:key` (a built-in automation, read-only). */
 export default function FlowEditorPage() {
@@ -78,7 +31,7 @@ export default function FlowEditorPage() {
     await detail.refetch();
     setEpoch((e) => e + 1);
   };
-  const back = { href: "/flows", label: t("الأتمتة", "Automations") };
+  const back = { href: key ? "/flows" : "/flows?tab=custom", label: t("الأتمتة", "Automations") };
 
   if (key) {
     if (builtin.isLoading) return <Loading />;
@@ -111,6 +64,8 @@ export default function FlowEditorPage() {
   );
 }
 
+const NO_ISSUES: Issue[] = [];
+
 type Dialog = null | "publish" | "pause" | "resume" | "archive" | "versions" | "simulate" | "settings" | "clone";
 
 function Editor({ detail, builtin, onReload }: { detail?: FlowDetail; builtin?: { key: string; title: string; graph: FlowGraph }; onReload?: () => Promise<void> }) {
@@ -121,7 +76,6 @@ function Editor({ detail, builtin, onReload }: { detail?: FlowDetail; builtin?: 
   const canPublish = useCan("flows.publish");
   const readOnly = Boolean(builtin) || !canEdit || detail?.status === "archived";
   const flowId = detail?.flow_id ?? "";
-  const initialGraph = detail?.draft ?? builtin!.graph;
 
   const catalog = useQuery({ queryKey: flowKeys.catalog, queryFn: flowsApi.catalog, staleTime: 5 * 60_000 });
   // An edited copy of a built-in automation: the built-in keeps running until it is switched off.
@@ -134,43 +88,15 @@ function Editor({ detail, builtin, onReload }: { detail?: FlowDetail; builtin?: 
     await switches.setAutomation(replaces, false, (builtins.data ?? []).map((b) => b.key));
     toast.success(t(`أُوقفت الأتمتة المدمجة ${replaces}.`, `Built-in ${replaces} is off.`));
   };
-  const initial = useMemo(() => toFlow(initialGraph, detail?.issues ?? [], readOnly), [initialGraph, detail?.issues, readOnly]);
-  const [nodes, setNodes, onNodesChange] = useNodesState<Node<StepData>>(initial.nodes);
-  const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>(initial.edges);
-  const [issues, setIssues] = useState<Issue[]>(detail?.issues ?? []);
-  const [revision, setRevision] = useState(detail?.draft_revision ?? 0);
-  const [savedJson, setSavedJson] = useState(() => JSON.stringify(initialGraph));
-  const [selected, setSelected] = useState<string | null>(null);
+  const editor = useGraphEditor({ initialGraph: detail?.draft ?? builtin!.graph, initialIssues: detail?.issues ?? NO_ISSUES, initialRevision: detail?.draft_revision ?? 0, readOnly });
+  const { graph, issues, setIssues, revision, trace, setTrace, current } = editor;
   const [dialog, setDialog] = useState<Dialog>(null);
   const [conflict, setConflict] = useState<number | null>(null);
-  const [trace, setTrace] = useState<SimResult | null>(null);
   const [meta, setMeta] = useState({ name: detail?.name ?? builtin?.title ?? "", description: detail?.description ?? "", daily_cap: detail?.daily_cap ?? 500 });
   const [metaDirty, setMetaDirty] = useState(false);
 
-  const graph = useMemo(() => fromFlow(nodes, edges), [nodes, edges]);
-  const graphJson = useMemo(() => JSON.stringify(graph), [graph]);
-  const dirty = !readOnly && (graphJson !== savedJson || metaDirty);
+  const dirty = editor.changed || (!readOnly && metaDirty);
   const errors = issues.filter((i) => i.level === "error");
-
-  // Trace + issues are decorations: they ride on the node data handed to the canvas.
-  const traceAt = useMemo(() => {
-    const map = new Map<string, { at: number }>();
-    for (const s of trace?.steps ?? []) if (!map.has(s.node)) map.set(s.node, { at: s.at_hours });
-    return map;
-  }, [trace]);
-  const shown = useMemo(
-    () => nodes.map((n) => ({ ...n, data: { ...n.data, issues: issues.filter((i) => i.node === n.id), readOnly, trace: traceAt.get(n.id) ?? null } })),
-    [nodes, issues, readOnly, traceAt],
-  );
-  const shownEdges = useMemo(
-    () =>
-      edges.map((e) => {
-        const handle = e.sourceHandle ?? "next";
-        const label = HANDLE_LABEL[handle];
-        return { ...e, ...edgeOf({ id: e.id, source: e.source, target: e.target, handle }, issues), label: handle === "next" || !label ? undefined : t(label.ar, label.en) };
-      }),
-    [edges, issues, t],
-  );
 
   // ---------------------------------------------------------------- save / publish
   const save = useMutation({
@@ -181,9 +107,7 @@ function Editor({ detail, builtin, onReload }: { detail?: FlowDetail; builtin?: 
         ...(metaDirty ? { name: meta.name.trim() || detail!.name, description: meta.description || null, daily_cap: meta.daily_cap } : {}),
       }),
     onSuccess: (out, _v, _c) => {
-      setRevision(out.draft_revision);
-      setIssues(out.issues);
-      setSavedJson(graphJson);
+      editor.saved(out);
       setMetaDirty(false);
       void client.invalidateQueries({ queryKey: ["flows", "list"] });
     },
@@ -225,73 +149,17 @@ function Editor({ detail, builtin, onReload }: { detail?: FlowDetail; builtin?: 
     onSuccess: (out) => navigate(`/flows/${out.flow_id}`),
   });
 
-  // Cmd/Ctrl+S saves.
-  const saveRef = useRef(() => {});
-  useEffect(() => {
-    saveRef.current = () => {
-      if (dirty && !save.isPending && conflict === null) save.mutate();
-    };
+  useSaveGuard(dirty, () => {
+    if (dirty && !save.isPending && conflict === null) save.mutate();
   });
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "s") {
-        event.preventDefault();
-        saveRef.current();
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
-  useEffect(() => {
-    if (!dirty) return;
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty]);
 
-  // ---------------------------------------------------------------- graph edits
-  const onConnect = useCallback(
-    (c: Connection) => {
-      if (!c.source || !c.target || c.source === c.target) return;
-      const target = nodes.find((n) => n.id === c.target);
-      if (!target || target.data.node.type === "trigger") return;
-      const handle = c.sourceHandle ?? "next";
-      setEdges((eds) => addEdge({ ...edgeOf({ id: `e-${c.source}-${handle}-${c.target}`, source: c.source, target: c.target, handle }) }, eds.filter((e) => !(e.source === c.source && (e.sourceHandle ?? "next") === handle))));
-    },
-    [nodes, setEdges],
-  );
-
-  function addStep(kind: NodeKind) {
-    const from = nodes.find((n) => n.id === selected) ?? nodes[nodes.length - 1];
-    const id = newId(SHORT[kind], nodes.map((n) => n.id));
-    const exits = from ? HANDLES[from.data.node.type] : [];
-    const free = from ? exits.find((h) => !edges.some((e) => e.source === from.id && (e.sourceHandle ?? "next") === h)) : undefined;
-    // A branch's steps go under their own exit: left for the first, right for the second.
-    const shift = free && exits.length > 1 ? (exits.indexOf(free) - (exits.length - 1) / 2) * 280 : 0;
-    const node = { id, type: kind, props: defaults(kind), position: { x: (from ? from.position.x : 0) + shift, y: (from ? from.position.y : 0) + 150 } };
-    setNodes((ns) => [...ns.map((n) => ({ ...n, selected: false })), { ...toFlow({ schema_version: 1, nodes: [node], edges: [] }, [], false).nodes[0], selected: true }]);
-    if (from && free) setEdges((eds) => [...eds, edgeOf({ id: `e-${from.id}-${free}-${id}`, source: from.id, target: id, handle: free })]);
-    setSelected(id);
-  }
-
-  function updateProps(id: string, props: Record<string, unknown>) {
-    setNodes((ns) => ns.map((n) => (n.id === id ? { ...n, data: { ...n.data, node: { ...n.data.node, props } } } : n)));
-  }
-
-  function removeStep(id: string) {
-    setNodes((ns) => ns.filter((n) => n.id !== id));
-    setEdges((eds) => eds.filter((e) => e.source !== id && e.target !== id));
-    setSelected(null);
-  }
-
-  const current = nodes.find((n) => n.id === selected);
   const statusDef = detail ? STATUS_BADGE[detail.status] : { label: { ar: "مدمجة", en: "Built-in" }, tone: "info" as const };
   const saveLabel = save.isPending ? t("جارٍ الحفظ…", "Saving…") : dirty ? t("حفظ", "Save") : t("محفوظ", "Saved");
 
   return (
     <>
       <PageHead
-        back={{ href: "/flows", label: t("الأتمتة", "Automations") }}
+        back={{ href: builtin ? "/flows" : "/flows?tab=custom", label: t("الأتمتة", "Automations") }}
         title={meta.name}
         status={<Badge def={statusDef} />}
         sub={
@@ -342,61 +210,23 @@ function Editor({ detail, builtin, onReload }: { detail?: FlowDetail; builtin?: 
         </p>
       ) : null}
 
-      <div className="fl-layout">
-        {!readOnly ? (
-          <aside className="fl-palette" aria-label={t("الخطوات", "Steps")}>
-            <h3>{t("أضف خطوة", "Add a step")}</h3>
-            <p className="b2b-muted">{t("تُضاف تحت الخطوة المحددة وتُربط بها.", "Added under the selected step and linked to it.")}</p>
-            {PALETTE.map((kind) => (
-              <button key={kind} type="button" className="fl-palette__item" style={{ ["--fl-accent" as string]: GROUP_COLOR[KIND_GROUP[kind]] }} onClick={() => addStep(kind)}>
-                {t(KIND_LABEL[kind].ar, KIND_LABEL[kind].en)}
-              </button>
-            ))}
-          </aside>
-        ) : null}
-
-        <div className="fl-canvas" dir="ltr">
-          <ReactFlow
-            nodes={shown}
-            edges={shownEdges}
-            nodeTypes={NODE_TYPES}
-            onNodesChange={readOnly ? undefined : onNodesChange}
-            onEdgesChange={readOnly ? undefined : onEdgesChange}
-            onConnect={readOnly ? undefined : onConnect}
-            onSelectionChange={({ nodes: sel }) => setSelected(sel[0]?.id ?? null)}
-            nodesDraggable={!readOnly}
-            nodesConnectable={!readOnly}
-            elementsSelectable
-            deleteKeyCode={readOnly ? null : ["Backspace", "Delete"]}
-            fitView
-            fitViewOptions={{ padding: 0.2, maxZoom: 1, minZoom: 0.6 }}
-            minZoom={0.2}
-          >
-            <Background gap={24} />
-            <Controls showInteractive={false} />
-            <MiniMap pannable zoomable nodeColor={(n) => GROUP_COLOR[KIND_GROUP[(n.data as StepData).node.type]]} />
-          </ReactFlow>
-        </div>
-
-        <aside className="fl-side">
-          {current ? (
+      <GraphBuilder
+        editor={editor}
+        palette={PALETTE}
+        inspector={
+          current ? (
             <Inspector
               key={current.id}
-              node={current.data.node}
+              node={current}
               catalog={catalog.data}
               issues={issues.filter((i) => i.node === current.id)}
               readOnly={readOnly}
-              onChange={(props) => updateProps(current.id, props)}
-              onDelete={() => removeStep(current.id)}
+              onChange={(props) => editor.updateProps(current.id, props)}
+              onDelete={() => editor.removeStep(current.id)}
             />
-          ) : (
-            <div className="fl-inspector">
-              <p className="b2b-muted">{t("اختر خطوة لعرض إعداداتها.", "Select a step to see its settings.")}</p>
-              {builtin ? null : <IssueList issues={issues} stale={dirty} onPick={(id) => setSelected(id)} />}
-            </div>
-          )}
-        </aside>
-      </div>
+          ) : null
+        }
+      />
 
       {trace ? (
         <Card title={t("نتيجة المحاكاة", "Simulation result")} className="b2b-section" actions={<Button sm kind="ghost" label={t("إخفاء", "Hide")} onClick={() => setTrace(null)} />}>
@@ -480,29 +310,6 @@ function Editor({ detail, builtin, onReload }: { detail?: FlowDetail; builtin?: 
       {dialog === "clone" && builtin ? (
         <CloneDialog title={builtin.title} pending={clone.isPending} onClose={() => setDialog(null)} onClone={(name) => clone.mutate(name)} />
       ) : null}
-    </>
-  );
-}
-
-function IssueList({ issues, stale, onPick }: { issues: Issue[]; stale: boolean; onPick: (node: string) => void }) {
-  const t = useT();
-  const lang = useLang();
-  if (!issues.length) return <Alert kind="success" title={t("لا مشكلات في آخر حفظ.", "No problems at the last save.")} />;
-  return (
-    <>
-      <h3 className="fl-side__title">{t("المشكلات", "Problems")}{stale ? <span className="b2b-muted"> · {t("حتى آخر حفظ", "as of the last save")}</span> : null}</h3>
-      <ul className="fl-issues">
-        {issues.map((i, n) => (
-          <li key={`${i.code}:${n}`} data-level={i.level}>
-            {i.node ? (
-              <button type="button" className="fl-link" onClick={() => onPick(i.node!)}>
-                <span className="b2b-mono">{i.node}</span>
-              </button>
-            ) : null}{" "}
-            {issueText(i, lang)}
-          </li>
-        ))}
-      </ul>
     </>
   );
 }
@@ -629,38 +436,6 @@ function SimulateDialog({ flowId, graph, onClose, onResult }: { flowId: string; 
       ))}
       <Button sm icon="plus" label={t("أضف حدثًا", "Add an event")} disabled={events.length >= 20} onClick={() => setEvents([...events, { on: "signal", value: "visited_pricing", after_hours: 24 }])} />
     </Modal>
-  );
-}
-
-const ENDED: Record<string, { ar: string; en: string }> = {
-  exit: { ar: "وصل إلى النهاية", en: "Reached an exit" },
-  end: { ar: "انتهى (خطوة بلا تالٍ)", en: "Ended (a step with no next)" },
-  not_admitted: { ar: "لم يدخل: شروط البداية لا تنطبق", en: "Not admitted: the trigger's rules exclude this contact" },
-  invalid: { ar: "التدفق فيه أخطاء", en: "The flow has errors" },
-  step_limit: { ar: "تجاوز حد الخطوات", en: "Step limit reached" },
-};
-
-function SimTrace({ result }: { result: SimResult }) {
-  const t = useT();
-  const lang = useLang();
-  const ended = ENDED[result.ended]?.[lang] ?? (result.ended.startsWith("stopped:") ? t(`توقف: ${result.ended.slice(8)}`, `Stopped: ${result.ended.slice(8)}`) : result.ended);
-  return (
-    <>
-      <p>
-        <strong>{ended}</strong>
-        {result.hours ? <span className="b2b-muted"> · {t("المدة", "duration")} {result.hours}{t("س", "h")}</span> : null}
-      </p>
-      {result.steps.length ? (
-        <ol className="b2b-timeline">
-          {result.steps.map((s, i) => (
-            <li key={`${s.node}:${i}`} className="b2b-timeline__item" data-status="succeeded">
-              <bdi className="ma-num">+{s.at_hours}{t("س", "h")}</bdi> <strong>{t(KIND_LABEL[s.type].ar, KIND_LABEL[s.type].en)}</strong> <span className="b2b-mono b2b-muted">{s.node}</span>
-              {s.detail ? <span> · <bdi>{s.detail}</bdi></span> : null}
-            </li>
-          ))}
-        </ol>
-      ) : null}
-    </>
   );
 }
 
