@@ -10,6 +10,7 @@ import { formatDateTime } from "@/lib/format";
 import { useLang, useT } from "@/lib/i18n";
 import { deleteBlocked, deleteEffect, removeBlocked } from "@/features/whatsapp/delete-template";
 import { messageName, versionStatus } from "@/features/whatsapp/labels";
+import { useReview } from "@/features/whatsapp/review-confirm";
 import { MessagePreview, MessageTextField } from "@/features/whatsapp/message-text";
 
 /** Edit one WhatsApp text: variables, a live preview with sample values, and its history. */
@@ -40,6 +41,7 @@ export function MessageEditor({ message, canEdit, onClose }: { message: WhatsApp
     },
   });
 
+  const review = useReview(() => save.mutate());
   const remove = useMutation({
     mutationFn: async (what: WhatsAppVersion | "all") => { await (what === "all" ? whatsapp.removeMessage(message.key) : whatsapp.removeVersion(message.key, what.version)); },
     onSuccess: () => {
@@ -49,7 +51,7 @@ export function MessageEditor({ message, canEdit, onClose }: { message: WhatsApp
     },
     onError: () => { setDeleting(null); refresh(); },
   });
-  const problems = whatsappProblems(save.error ?? restore.error ?? remove.error, t);
+  const problems = review.problems.length ? review.problems : whatsappProblems(save.error ?? restore.error ?? remove.error ?? review.error, t);
   const sending = message.versions.find((v) => v.version === message.sending_version);
 
   return (
@@ -63,7 +65,7 @@ export function MessageEditor({ message, canEdit, onClose }: { message: WhatsApp
         <Alert kind="info" title={t("النص الأحدث ينتظر موافقة Meta", "The latest text is waiting for Meta")}>{t("يستلم العملاء النص السابق حتى الموافقة، ثم يتبدل تلقائيًا.", "Customers get the earlier text until it is approved, then it switches by itself.")}</Alert>
       ) : null}
       <div className="wa-edit">
-        <MessageTextField value={text} onChange={(next) => { setText(next); save.reset(); }} variables={message.variables} readOnly={!canEdit} invalid={problems.length > 0} />
+        <MessageTextField value={text} onChange={(next) => { setText(next); save.reset(); review.reset(); }} variables={message.variables} readOnly={!canEdit} invalid={problems.length > 0} />
         <MessagePreview text={text} variables={message.variables} header={message.header} footer={message.footer} buttons={message.buttons} />
       </div>
       {problems.length ? <Alert kind="danger" title={remove.error ? t("تعذّر الحذف", "Couldn't delete") : t("تعذّر الحفظ", "Couldn't save")}><ul>{problems.map((p) => <li key={p}>{p}</li>)}</ul></Alert> : null}
@@ -92,9 +94,10 @@ export function MessageEditor({ message, canEdit, onClose }: { message: WhatsApp
         <div className="mt-summary__actions">
           {canEdit && message.can_remove ? <Button kind="ghost" icon="trash" label={t("حذف القالب", "Delete template")} disabled={remove.isPending} onClick={() => setDeleting("all")} /> : null}
           <Button kind="ghost" label={t("إغلاق", "Close")} onClick={onClose} />
-          {canEdit ? <Button kind="primary" icon="send" label={save.isPending ? t("جارٍ الإرسال…", "Sending…") : t("حفظ وإرسال إلى Meta", "Save and send to Meta")} disabled={!text.trim() || (text.trim() === latest.trim() && !gone) || save.isPending} onClick={() => save.mutate()} /> : null}
+          {canEdit ? <Button kind="primary" icon="send" label={review.checking ? t("جارٍ الفحص…", "Checking…") : save.isPending ? t("جارٍ الإرسال…", "Sending…") : t("حفظ وإرسال إلى Meta", "Save and send to Meta")} disabled={!text.trim() || (text.trim() === latest.trim() && !gone) || save.isPending || review.checking} onClick={() => review.start({ key: message.key, new_text: true, category: message.category, text: text.trim(), header: null, footer: null, buttons: [] })} /> : null}
         </div>
       </div>
+      {review.dialog}
       <ConfirmModal
         open={deleting !== null}
         onOpenChange={(open) => !open && setDeleting(null)}
