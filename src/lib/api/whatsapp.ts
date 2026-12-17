@@ -49,6 +49,14 @@ export type WhatsAppMessage = {
   versions: WhatsAppVersion[];
 };
 
+export type TemplateCheck = TemplateInput & {
+  key: string;
+  /** A new text of an existing message: only `text` counts. */
+  new_text?: boolean;
+};
+
+export type ReviewWarning = { code: "short_text" | "never_approved" | "test_wording"; message: string; parts?: string[] };
+
 export type OtherTemplate = { template: string; language: string; status: string; category: string | null; text: string | null };
 
 export type WhatsAppMessages = {
@@ -66,6 +74,8 @@ export const whatsapp = {
   messages: (refresh = false) => apiGet<WhatsAppMessages>(M, { query: { refresh } }),
   save: (key: string, text: string) => apiPost<WhatsAppMessage>(`${M}/{key}/versions`, { path: { key }, body: { text } }),
   restore: (key: string, version: number) => apiPost<WhatsAppMessage>(`${M}/{key}/versions/{version}/restore`, { path: { key, version } }),
+  /** Compares a text with the approved templates and Meta's rules. Sends and saves nothing. */
+  check: (body: TemplateCheck) => apiPost<{ problems: string[]; warnings: ReviewWarning[] }>(`${M}/check`, { body }),
   /** `submit_error`: the draft was saved but SendPulse refused to send it for review. */
   create: (body: TemplateInput & { key: string; submit: boolean }) => apiPost<WhatsAppMessage & { submit_error: string | null }>(M, { body }),
   updateDraft: (key: string, body: TemplateInput) => apiPut<WhatsAppMessage>(`${M}/{key}/draft`, { path: { key }, body }),
@@ -85,6 +95,8 @@ const PROBLEMS: [RegExp, string][] = [
   [/already used/, "هذا الاسم مستخدم أو استُخدم من قبل. اختر اسمًا آخر."],
   [/built-in message/, "هذا الاسم محجوز لرسالة أساسية. اختر اسمًا آخر."],
   [/already sent for review/, "أُرسل هذا القالب للمراجعة من قبل. أغلق النافذة وعدّل نصه من القائمة."],
+  [/^Meta rejects duplicates: the template (\S+)/, "النص مطابق للقالب $1 الموجود على الرقم، وMeta ترفض التكرار. غيّر النص."],
+  [/^header: no formatting/, "العنوان بلا رموز تنسيق مثل * و _ و ~."],
   [/^(header|footer): variables/, "المتغيرات متاحة في نص الرسالة فقط، لا في العنوان أو التذييل."],
   [/^(header|footer):/, "العنوان والتذييل: سطر واحد حتى 60 حرفًا."],
   [/^button link/, "اكتب رابط الزر كاملًا ويبدأ بـ https://"],
@@ -105,7 +117,11 @@ const PROBLEMS: [RegExp, string][] = [
 export function whatsappProblems(error: unknown, t: (ar: string, en?: string) => string): string[] {
   if (!error) return [];
   const detail = error instanceof ApiError ? (error.details.detail as { problems?: string[]; message?: string } | undefined) : undefined;
-  const raw = detail?.problems ?? [detail?.message ?? (error instanceof Error ? error.message : String(error))];
+  return explainProblems(detail?.problems ?? [detail?.message ?? (error instanceof Error ? error.message : String(error))], t);
+}
+
+/** Backend sentences in the reader's language. */
+export function explainProblems(raw: string[], t: (ar: string, en?: string) => string): string[] {
   return raw.map((en) => {
     const known = PROBLEMS.find(([pattern]) => pattern.test(en));
     return known ? t(known[1].replace("$1", en.match(known[0])?.[1] ?? ""), en) : en;

@@ -7,6 +7,7 @@ import { Modal } from "@/components/ui/modal";
 import { toast } from "@/components/ui/toast";
 import { whatsapp, whatsappProblems, type TemplateButton, type TemplateInput, type WhatsAppMessage } from "@/lib/api/whatsapp";
 import { useT } from "@/lib/i18n";
+import { useReview } from "@/features/whatsapp/review-confirm";
 import { MessagePreview, MessageTextField } from "@/features/whatsapp/message-text";
 
 type Props = {
@@ -31,9 +32,10 @@ export function TemplateForm({ draft, variables, onClose }: Props) {
   const [removing, setRemoving] = useState(false);
   const refresh = () => void client.invalidateQueries({ queryKey: ["crm", "whatsapp"] });
 
+  const content = (): TemplateInput => ({ category, text: text.trim(), header: header.trim() || null, footer: footer.trim() || null, buttons });
   const save = useMutation({
     mutationFn: async (submit: boolean) => {
-      const body = { category, text: text.trim(), header: header.trim() || null, footer: footer.trim() || null, buttons };
+      const body = content();
       if (!draft) return whatsapp.create({ ...body, key, submit });
       const saved = await whatsapp.updateDraft(draft.key, body);
       return submit ? whatsapp.submit(draft.key) : saved;
@@ -47,19 +49,20 @@ export function TemplateForm({ draft, variables, onClose }: Props) {
     },
     onError: refresh, // a draft may be saved even when sending it failed
   });
+  const review = useReview(() => save.mutate(true));
   const remove = useMutation({
     mutationFn: () => whatsapp.removeMessage(draft!.key),
     onSuccess: () => { toast.success(t("حُذفت المسودة", "Draft deleted")); refresh(); onClose(); },
     onError: () => setRemoving(false),
   });
 
-  const edit = <T,>(set: (value: T) => void) => (value: T) => { set(value); save.reset(); };
+  const edit = <T,>(set: (value: T) => void) => (value: T) => { set(value); save.reset(); review.reset(); };
   const setButton = (index: number, patch: Partial<TemplateButton>) => edit(setButtons)(buttons.map((b, i) => (i === index ? { ...b, ...patch } : b)));
   // Meta wants each kind side by side: replies first, then links.
   const addButton = (type: TemplateButton["type"]) => edit(setButtons)([...buttons, { type, text: "", ...(type === "URL" ? { url: "" } : {}) }].sort((a, b) => Number(a.type === "URL") - Number(b.type === "URL")));
-  const problems = whatsappProblems(save.error ?? remove.error, t);
+  const problems = review.problems.length ? review.problems : whatsappProblems(save.error ?? remove.error ?? review.error, t);
   const links = buttons.filter((b) => b.type === "URL").length;
-  const busy = save.isPending || remove.isPending;
+  const busy = save.isPending || remove.isPending || review.checking;
   const ready = key.length >= 3 && text.trim() && buttons.every((b) => b.text.trim() && (b.type !== "URL" || b.url?.trim()));
 
   return (
@@ -101,9 +104,10 @@ export function TemplateForm({ draft, variables, onClose }: Props) {
         <div className="mt-summary__actions">
           {draft ? <Button kind="ghost" icon="trash" label={t("حذف", "Delete")} disabled={busy} onClick={() => setRemoving(true)} /> : null}
           <Button kind="soft" label={t("حفظ كمسودة", "Save draft")} disabled={!ready || busy} onClick={() => save.mutate(false)} />
-          <Button kind="primary" icon="send" label={save.isPending ? t("جارٍ الحفظ…", "Saving…") : t("حفظ وإرسال للمراجعة", "Save and send for review")} disabled={!ready || busy} onClick={() => save.mutate(true)} />
+          <Button kind="primary" icon="send" label={review.checking ? t("جارٍ الفحص…", "Checking…") : save.isPending ? t("جارٍ الحفظ…", "Saving…") : t("حفظ وإرسال للمراجعة", "Save and send for review")} disabled={!ready || busy} onClick={() => review.start({ ...content(), key })} />
         </div>
       </div>
+      {review.dialog}
       <ConfirmModal open={removing} onOpenChange={setRemoving} title={t("حذف المسودة؟", "Delete the draft?")} message={t("لم تُرسل هذه المسودة إلى Meta، ولن يبقى منها شيء.", "This draft was never sent to Meta. Nothing of it will remain.")}
         loading={remove.isPending} onConfirm={() => remove.mutate()} />
     </Modal>

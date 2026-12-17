@@ -132,7 +132,7 @@ export default function WhatsAppPage() {
         onOpenChange={setConfirmSubmit}
         tone="warning"
         title={t("تقديم المسودات إلى Meta؟", "Submit drafts to Meta?")}
-        message={t("تُرسل القوالب المفقودة للموافقة (دقائق إلى 24 ساعة). القوالب الموجودة لا تُعاد.", "Missing templates go to Meta for approval (minutes to 24 h). Existing ones are never resubmitted.")}
+        message={t("تُرسل القوالب المفقودة للموافقة (دقائق إلى 24 ساعة). القوالب الموجودة لا تُعاد. إذا رفضت Meta قالبًا يصل بريد إلى مديري الحساب.", "Missing templates go to Meta for approval (minutes to 24 h). Existing ones are never resubmitted. If Meta rejects one, the account's managers get an email.")}
         confirmLabel={t("تقديم", "Submit")}
         loading={submit.isPending}
         onConfirm={() => submit.mutate(false)}

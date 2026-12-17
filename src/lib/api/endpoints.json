@@ -784,6 +784,11 @@
       "method": "DELETE",
       "path": "admin/crm/whatsapp/messages/{key}",
       "only": "b2b"
+    },
+    {
+      "method": "POST",
+      "path": "admin/crm/whatsapp/messages/check",
+      "only": "b2b"
     }
   ]
 }
