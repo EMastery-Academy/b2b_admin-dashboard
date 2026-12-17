@@ -257,7 +257,7 @@ function QuestionRow({
           {CHOICE.has(q.type) ? <OptionsEditor q={q} set={set} readOnly={readOnly} /> : null}
           {ROWS.has(q.type) ? <RowsEditor q={q} set={set} readOnly={readOnly} /> : null}
           {q.type === "importance_matrix" ? (
-            <NumberInput id={`${q.id}-cap`} label={t("الحد الأقصى لـ«أساسي»", "Max «essential»")} value={Number(q.max_essential ?? 5)} min={1} max={q.rows?.length ?? 40} onChange={(v) => set({ max_essential: v })} readOnly={readOnly} />
+            <NumberInput id={`${q.id}-cap`} label={t("الحد الأقصى لـ«أساسي» (0 = بلا حد)", "Max «essential» (0 = no limit)")} value={Number(q.max_essential ?? 0)} min={0} max={q.rows?.length ?? 40} onChange={(v) => set({ max_essential: v || undefined })} readOnly={readOnly} />
           ) : null}
           {q.type === "rank" ? (
             <NumberInput id={`${q.id}-pick`} label={t("عدد البنود المرتّبة", "How many to rank")} value={Number(q.pick ?? 3)} min={1} max={q.rows?.length ?? 1} onChange={(v) => set({ pick: v })} readOnly={readOnly} />
