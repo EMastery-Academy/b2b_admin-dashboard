@@ -8,6 +8,7 @@ import { useT } from "@/lib/i18n";
 import { useAuth, useCan } from "@/lib/auth/store";
 import { JsonView, KeyValues } from "@/features/crm/ui";
 import { MessagesCard } from "@/features/whatsapp/messages-card";
+import { OtherTemplatesCard } from "@/features/whatsapp/other-templates-card";
 
 type TemplateRow = { message: string; template: string; language: string; category: string; status: string | null; variables: string[]; has_draft: boolean; ready: boolean; problems: string[] };
 type TemplatesOut = { messages: TemplateRow[]; ready: number; total: number; other_templates_on_bot: Json[] };
@@ -123,6 +124,8 @@ export default function WhatsAppPage() {
           </table>
         ) : null}
       </Card>
+
+      {editable ? <OtherTemplatesCard /> : null}
 
       <ConfirmModal
         open={confirmSubmit}

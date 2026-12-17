@@ -44,15 +44,35 @@ const META: Record<string, BadgeDef> = {
   APPROVED: { label: { ar: "معتمد من Meta", en: "Approved by Meta" }, tone: "success" },
   PENDING: { label: { ar: "بانتظار Meta", en: "Waiting for Meta" }, tone: "warning" },
   REJECTED: { label: { ar: "رفضته Meta", en: "Rejected by Meta" }, tone: "danger" },
+  IN_APPEAL: { label: { ar: "قيد الاعتراض", en: "In appeal" }, tone: "warning" },
+  PAUSED: { label: { ar: "أوقفته Meta مؤقتًا", en: "Paused by Meta" }, tone: "danger" },
+  DISABLED: { label: { ar: "عطّلته Meta", en: "Disabled by Meta" }, tone: "danger" },
+  PENDING_DELETION: { label: { ar: "قيد الحذف", en: "Being deleted" }, tone: "neutral" },
+  DELETED: { label: { ar: "محذوف", en: "Deleted" }, tone: "neutral" },
 };
 
+export const metaStatus = (status: string): BadgeDef => META[status] ?? { label: { ar: status, en: status }, tone: "neutral" };
+
 export const versionStatus = (v: WhatsAppVersion): BadgeDef =>
-  v.status ? (META[v.status] ?? { label: { ar: v.status, en: v.status }, tone: "neutral" }) : { label: { ar: "لم يُقدَّم إلى Meta", en: "Not sent to Meta" }, tone: "neutral" };
+  v.status ? metaStatus(v.status) : { label: { ar: "لم يُقدَّم إلى Meta", en: "Not sent to Meta" }, tone: "neutral" };
+
+export type MessageFilter = "all" | "draft" | "waiting" | "approved" | "rejected";
+
+/** The list's filters: where the newest text of a message stands. */
+export function messageState(m: WhatsAppMessage): Exclude<MessageFilter, "all"> | null {
+  if (m.draft) return "draft";
+  const status = m.versions.find((v) => v.status !== "DELETED")?.status;
+  if (status === "APPROVED") return "approved";
+  if (status === "PENDING" || status === "IN_APPEAL") return "waiting";
+  return status ? "rejected" : null;
+}
 
 /** One badge per message: what customers get now, and whether a newer text is on its way. */
 export function messageStatus(m: WhatsAppMessage, known: boolean): BadgeDef {
   if (!known) return { label: { ar: "الحالة غير معروفة", en: "Status unknown" }, tone: "neutral" };
-  const newest = m.versions[0];
+  if (m.draft) return { label: { ar: "مسودة", en: "Draft" }, tone: "neutral" };
+  const newest = m.versions.find((v) => v.status !== "DELETED");
+  if (!newest) return { label: { ar: "محذوف من واتساب", en: "Deleted from WhatsApp" }, tone: "danger" };
   if (m.sending_version === newest.version) return { label: { ar: "تُرسل الآن", en: "Sending" }, tone: "success" };
   if (newest.status === "REJECTED") return { label: { ar: "رُفض النص الجديد", en: "New text rejected" }, tone: "danger" };
   if (m.sending_version !== null) return { label: { ar: "النص الجديد ينتظر Meta", en: "New text waiting for Meta" }, tone: "warning" };

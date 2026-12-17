@@ -759,6 +759,31 @@
       "method": "POST",
       "path": "admin/crm/whatsapp/messages/{key}/versions/{version}/restore",
       "only": "b2b"
+    },
+    {
+      "method": "POST",
+      "path": "admin/crm/whatsapp/messages",
+      "only": "b2b"
+    },
+    {
+      "method": "PUT",
+      "path": "admin/crm/whatsapp/messages/{key}/draft",
+      "only": "b2b"
+    },
+    {
+      "method": "POST",
+      "path": "admin/crm/whatsapp/messages/{key}/submit",
+      "only": "b2b"
+    },
+    {
+      "method": "DELETE",
+      "path": "admin/crm/whatsapp/messages/{key}/versions/{version}",
+      "only": "b2b"
+    },
+    {
+      "method": "DELETE",
+      "path": "admin/crm/whatsapp/messages/{key}",
+      "only": "b2b"
     }
   ]
 }

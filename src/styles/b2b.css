@@ -361,6 +361,17 @@
 .wa-edit .ma-textarea { width: 100%; line-height: 1.8; }
 .wa-preview { padding: var(--space-4); border-radius: var(--radius-card); background: #e7ddd3; }
 .wa-bubble { margin: 0; max-width: 34ch; padding: 10px 12px; border-radius: 10px; background: #fff; color: #111b21; font-size: 14.5px; line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; }
+.wa-bubble > span { white-space: pre-wrap; }
+.wa-bubble__head, .wa-bubble__foot { display: block; }
+.wa-bubble__foot { margin-block-start: 4px; color: #667781; font-size: 12.5px; }
+.wa-bubble__button { display: block; max-width: 34ch; margin-block-start: 4px; padding: 8px 12px; border-radius: 10px; background: #fff; color: #00695c; font-size: 14px; text-align: center; overflow-wrap: anywhere; }
+.wa-form { display: grid; gap: var(--space-4); min-width: 0; align-content: start; }
+@media (min-width: 900px) { .wa-form + div { position: sticky; inset-block-start: 0; align-self: start; } }
+.wa-buttons { min-width: 0; margin: 0; padding: 0; border: 0; display: grid; gap: var(--space-2); }
+.wa-buttons__row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.wa-buttons__row .ma-input { flex: 1 1 130px; min-width: 0; }
+.wa-other { display: grid; gap: var(--space-1); padding: var(--space-3) var(--space-2); }
+.wa-filters { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-block-end: var(--space-3); }
 .wa-history { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-3); }
 .wa-history li { border-block-start: 1px solid var(--line); padding-block-start: var(--space-3); }
 .wa-history__text { margin: var(--space-2) 0 0; white-space: pre-wrap; line-height: 1.7; }
