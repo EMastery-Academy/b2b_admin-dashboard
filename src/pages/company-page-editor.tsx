@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useParams } from "react-router-dom";
+import { useParams, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { Alert, Badge, Button, Card, Empty, ErrorAlert, IconButton, Loading, PageHead } from "@/components/ui/kit";
@@ -12,6 +12,7 @@ import {
   crmKeys,
   type CompanyBrand,
   type NeedsCopy,
+  type NeedsPick,
   type NeedsDoc,
   type PageConfig,
   type PageRep,
@@ -22,8 +23,10 @@ import { Seg } from "@/features/crm/ui";
 import { needsProblem, useAutosave, type SaveState } from "@/features/needs/autosave";
 import { FormEditor } from "@/features/needs/form-editor";
 import { AnswersPanel } from "@/features/needs/answers";
+import { AnalyticsPanel } from "@/features/needs/analytics";
 
-type Tab = "brand" | "content" | "form" | "answers";
+type Tab = "analytics" | "brand" | "content" | "form" | "answers";
+const TABS: Tab[] = ["analytics", "brand", "content", "form", "answers"];
 
 const FONT_LABEL: Record<string, string> = {
   mastery: "خط ماستري (الافتراضي)",
@@ -68,7 +71,22 @@ function Editor({ config }: { config: PageConfig }) {
   const client = useQueryClient();
   const canEdit = useCan("pages.manage");
   const isNeeds = config.kind === "needs";
-  const [tab, setTab] = useState<Tab>(isNeeds ? "form" : "brand");
+  // The tab lives in the URL (`?tab=`) so the list and the team's emails can open the analytics.
+  const [params, setParams] = useSearchParams();
+  const asked = params.get("tab") as Tab | null;
+  const needsOnly = (v: Tab) => v === "analytics" || v === "form" || v === "answers";
+  const tab: Tab = asked && TABS.includes(asked) && (isNeeds || !needsOnly(asked)) ? asked : isNeeds ? "analytics" : "brand";
+  const setTab = useCallback(
+    (next: Tab) =>
+      setParams((prev) => {
+        const out = new URLSearchParams(prev);
+        out.set("tab", next);
+        return out;
+      }, { replace: true }),
+    [setParams],
+  );
+  /** A version or draft picked in the analytics, shown in the answers tab. */
+  const [picked, setPicked] = useState<NeedsPick | null>(null);
   const [focusStep, setFocusStep] = useState<string | null>(null);
   const [resetting, setResetting] = useState(false);
 
@@ -136,6 +154,7 @@ function Editor({ config }: { config: PageConfig }) {
 
   const kindTitle = isNeeds ? t("نموذج تحليل الاحتياج", "Needs analysis") : config.kind === "offer" ? t("صفحة العرض", "Offer page") : t("صفحة التهيئة", "Onboarding page");
   const tabs: { value: Tab; label: string }[] = [
+    ...(isNeeds ? ([{ value: "analytics", label: t("التحليلات", "Analytics") }] as { value: Tab; label: string }[]) : []),
     { value: "brand", label: t("الهوية", "Brand") },
     { value: "content", label: t("المحتوى", "Content") },
     ...(isNeeds
@@ -145,6 +164,9 @@ function Editor({ config }: { config: PageConfig }) {
         ] as { value: Tab; label: string }[])
       : []),
   ];
+
+  /** Numbers and answers take the full width: the page preview adds nothing to them. */
+  const wide = tab === "analytics" || tab === "answers";
 
   return (
     <>
@@ -178,8 +200,8 @@ function Editor({ config }: { config: PageConfig }) {
       ) : null}
       {page.state === "error" ? <Alert kind="danger" title={t("تعذّر الحفظ", "Couldn't save")}>{page.failure}</Alert> : null}
 
-      <div className="es-layout">
-        <fieldset className="es-fieldset" disabled={!canEdit && tab !== "answers"}>
+      <div className={wide ? "es-layout es-layout--wide" : "es-layout"}>
+        <fieldset className="es-fieldset" disabled={!canEdit && !wide}>
           <Seg value={tab} onChange={setTab} label={t("الأقسام", "Sections")} options={tabs} />
 
           {/* Stays mounted on other tabs so a pending brand save isn't dropped. */}
@@ -248,10 +270,19 @@ function Editor({ config }: { config: PageConfig }) {
             </Card>
           ) : null}
 
-          {tab === "answers" ? <AnswersPanel hash={config.hash} /> : null}
+          {tab === "analytics" ? (
+            <AnalyticsPanel
+              hash={config.hash}
+              onOpen={(pick) => {
+                setPicked(pick);
+                setTab("answers");
+              }}
+            />
+          ) : null}
+          {tab === "answers" ? <AnswersPanel key={picked?.id ?? "latest"} hash={config.hash} initial={picked} /> : null}
         </fieldset>
 
-        {config.url ? <CompanyPreview url={config.url} draft={previewDraft} /> : <Empty text={t("لا يوجد رابط للمعاينة.", "No link to preview.")} />}
+        {wide ? null : config.url ? <CompanyPreview url={config.url} draft={previewDraft} /> : <Empty text={t("لا يوجد رابط للمعاينة.", "No link to preview.")} />}
       </div>
 
       <ConfirmModal

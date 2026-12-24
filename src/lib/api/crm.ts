@@ -410,6 +410,24 @@ export type NeedsAnswers = {
   sections: { step_id: string; section: string; title: string; answered: number; total: number; items: NeedsAnswerItem[] }[];
 };
 
+/** A needs page in numbers (GET /pages/{hash}/analytics). Days are KSA days, oldest first. */
+export type NeedsAnalytics = {
+  hash: string;
+  company: string | null;
+  url: string | null;
+  created_at: string | null;
+  revoked_at: string | null;
+  /** `daily_since`: opens are logged one by one from this date; older ones are only in `total`. */
+  opens: { total: number; first_at: string | null; last_at: string | null; daily_since: string | null };
+  totals: { opens: number; started: number; sent: number; not_sent: number; versions: number; drafts: number; last_sent_at: string | null };
+  days: string[];
+  series: { key: "opens" | "versions"; total: number; points: number[] }[];
+  people: NeedsPerson[];
+  versions: { version_id: string; version: number; submitted_at: string; progress_pct: number; name: string | null; email: string | null; job_title: string | null; team_notified: boolean }[];
+  /** Who is emailed every time someone sends a version. */
+  notify: string[];
+};
+
 const pickQuery = (pick?: NeedsPick | null) => (pick ? { [pick.kind === "version" ? "version_id" : "response_id"]: pick.id } : {});
 
 export type NeedsTemplate = { doc: NeedsDoc; revision: number; custom: boolean; updated_at: string | null; updated_by: string | null };
@@ -539,6 +557,7 @@ export const crm = {
   needsAnswers: (hash: string, pick?: NeedsPick | null) =>
     apiGet<NeedsAnswers>(`${C}/pages/{page_hash}/needs`, { path: { page_hash: hash }, query: pickQuery(pick) }),
   /** PDF / Excel / CSV of one version or draft (default: the latest version; the blank form when nobody started). */
+  needsAnalytics: (hash: string, days = 30) => apiGet<NeedsAnalytics>(`${C}/pages/{page_hash}/analytics`, { path: { page_hash: hash }, query: { days } }),
   needsExport: async (hash: string, format: NeedsExportFormat, pick?: NeedsPick | null) => {
     const res = await apiRaw("GET", `${C}/pages/{page_hash}/needs/export`, { path: { page_hash: hash }, query: { format, ...pickQuery(pick) } });
     const name = /filename="?([^";]+)"?/.exec(res.headers.get("Content-Disposition") ?? "")?.[1];
@@ -596,6 +615,7 @@ export const crmKeys = {
   pageConfig: (hash: string) => ["crm", "page-config", hash] as const,
   needsAnswers: (hash: string, pick?: NeedsPick | null) => ["crm", "needs-answers", hash, pick?.id ?? "latest"] as const,
   brands: ["crm", "brands"] as const,
+  needsAnalytics: (hash: string, days = 30) => ["crm", "needs-analytics", hash, days] as const,
   needsTemplate: ["crm", "needs-template"] as const,
   leadFacets: ["crm", "lead-facets"] as const,
   marketingStats: (range: Range) => ["crm", "marketing-stats", range] as const,

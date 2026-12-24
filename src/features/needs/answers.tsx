@@ -12,10 +12,10 @@ import { NeedsExportButtons } from "./exports";
 type Show = "all" | "changed" | "missing";
 
 /** Who filled the form at the company, every version each of them sent, and one version in full. */
-export function AnswersPanel({ hash }: { hash: string }) {
+export function AnswersPanel({ hash, initial = null }: { hash: string; initial?: NeedsPick | null }) {
   const t = useT();
   /** null = the latest version (the server's choice), and it keeps following new ones. */
-  const [pick, setPick] = useState<NeedsPick | null>(null);
+  const [pick, setPick] = useState<NeedsPick | null>(initial);
   const [wanted, setShow] = useState<Show>("all");
   const query = useQuery({
     queryKey: crmKeys.needsAnswers(hash, pick),

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { Badge, Button, Card, Empty, ErrorAlert, Loading, PageHead } from "@/components/ui/kit";
+import { AppLink } from "@/components/ui/app-link";
 import { ConfirmModal } from "@/components/ui/confirm-modal";
 import { crm, crmKeys, type CompanyPage, type PageKind } from "@/lib/api/crm";
 import { useCan } from "@/lib/auth/store";
@@ -118,7 +119,8 @@ export default function CompanyPagesPage() {
             <tbody>
               {rows.map((p) => (
                 <tr key={p.page_hash}>
-                  <td>{p.url && !p.revoked_at ? <a href={p.url} target="_blank" rel="noreferrer">{p.company ?? p.slug ?? p.page_hash}</a> : (p.company ?? p.slug)}</td>
+                  {/* The name opens the page here in the dashboard: opening the public link would count as a customer view. */}
+                  <td><AppLink to={`/pages/${p.page_hash}`}>{p.company ?? p.slug ?? p.page_hash}</AppLink></td>
                   <td>{t(KIND_LABEL[p.kind]?.ar ?? p.kind, KIND_LABEL[p.kind]?.en ?? p.kind)}</td>
                   <td className="b2b-mono">{p.bitrix_deal_id ?? "—"}</td>
                   <td className="ma-num">{formatNumber(p.views ?? 0)}</td>
@@ -127,7 +129,7 @@ export default function CompanyPagesPage() {
                   <td>{p.revoked_at ? <Badge def={{ label: { ar: "ملغاة", en: "Revoked" }, tone: "neutral" }} /> : <Badge def={{ label: { ar: "فعّالة", en: "Live" }, tone: "success" }} />}</td>
                   <td>
                     <span className="pg-row-actions">
-                      <Button kind="soft" sm icon={p.kind === "needs" ? "edit" : "eye"} label={p.kind === "needs" ? t("تحرير", "Edit") : t("الهوية", "Brand")} href={`/pages/${p.page_hash}`} />
+                      <Button kind="soft" sm icon={p.kind === "needs" ? "edit" : "eye"} label={p.kind === "needs" ? t("تحرير", "Edit") : t("الهوية", "Brand")} href={`/pages/${p.page_hash}${p.kind === "needs" ? "?tab=form" : ""}`} />
                       {p.kind === "needs" && p.needs && p.needs.status !== "new" ? <NeedsExportButtons hash={p.page_hash} compact /> : null}
                       {canManage && !p.revoked_at ? <Button kind="ghost" sm icon="x" label={t("إلغاء الرابط", "Revoke")} onClick={() => setRevoking(p)} /> : null}
                     </span>

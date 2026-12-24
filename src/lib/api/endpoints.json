@@ -467,6 +467,11 @@
     },
     {
       "method": "GET",
+      "path": "admin/crm/pages/{page_hash}/analytics",
+      "only": "b2b"
+    },
+    {
+      "method": "GET",
       "path": "admin/crm/pages/{page_hash}/needs/export",
       "only": "b2b"
     },
