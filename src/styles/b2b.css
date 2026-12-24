@@ -48,6 +48,7 @@
 .es-sub { display: inline-flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); align-items: center; }
 .es-layout { display: grid; gap: var(--space-4); grid-template-columns: minmax(0, 1fr); margin-block-start: var(--space-4); align-items: start; }
 @media (min-width: 1180px) { .es-layout { grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); } .es-preview { position: sticky; top: var(--space-4); } }
+.es-layout.es-layout--wide { grid-template-columns: minmax(0, 1fr); }
 .es-fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: var(--space-3); min-width: 0; }
 .es-field { gap: 6px; }
 .es-field .ma-label { font-size: 13px; }
@@ -266,6 +267,11 @@
 .pg-needs__step { font-size: 12px; line-height: 1.4; }
 .pg-filter { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-bottom: var(--space-3); }
 .ne-panel { display: grid; gap: var(--space-4); }
+.na-note { margin: var(--space-3) 0 0; }
+.na-notify { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.na-notify li { padding: 4px 12px; border: 1px solid var(--line); border-radius: 999px; font-size: 13.5px; }
+.pg-company { display: grid; gap: 2px; }
+.pg-company a { font-weight: 600; }
 .ne-people { list-style: none; margin: 0; padding: 0; display: grid; }
 .ne-person { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); padding: var(--space-3) 0; border-bottom: 1px solid var(--line); }
 .ne-person:last-child { border-bottom: 0; padding-bottom: 0; }
