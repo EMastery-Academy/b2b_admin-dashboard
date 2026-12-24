@@ -10,6 +10,8 @@ export type Capability =
   | "pipeline.act"
   | "pages.view"
   | "pages.manage"
+  | "assessments.view"
+  | "assessments.manage"
   | "contacts.view"
   | "emails.view"
   | "emails.edit"
@@ -49,6 +51,9 @@ const MATRIX: Record<Capability, Record<BackendKind, string[]>> = {
   "pipeline.act": { prod: MKT_W, b2b: ["sales:write"] },
   "pages.view": { prod: MKT_R, b2b: ["sales:read"] },
   "pages.manage": { prod: MKT_W, b2b: ["sales:write"] },
+  // Site assessments and their answers: b2b_backend only.
+  "assessments.view": { prod: [], b2b: ["sales:read", "sales:write"] },
+  "assessments.manage": { prod: [], b2b: ["sales:write"] },
   "contacts.view": { prod: MKT_R, b2b: ["marketing:read"] },
   "emails.view": { prod: MKT_R, b2b: ["marketing:read", "marketing:write", "content:read", "messaging:read", "messaging:write"] },
   "emails.edit": { prod: MKT_W, b2b: ["marketing:write", "content:write", "messaging:write"] },

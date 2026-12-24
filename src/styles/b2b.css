@@ -401,3 +401,65 @@
   .fl-palette__item { width: auto; margin: 0; }
   .fl-canvas .react-flow__minimap { display: none; }
 }
+
+/* ---------- Assessments ---------- */
+.as-stack { display: grid; gap: var(--space-4); }
+.as-stack > * { min-width: 0; }
+.as-tabs { margin-block-end: var(--space-4); }
+.as-filters { display: grid; gap: var(--space-3); margin-block-end: var(--space-4); }
+.as-filters__row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.as-answer-filter { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); margin: 0; padding: var(--space-2) var(--space-3); border-radius: var(--radius-control); background: var(--fill-soft); font-size: 14px; line-height: 1.7; }
+.as-h { margin: var(--space-3) 0 var(--space-1); font-size: 18px; font-weight: 700; }
+.as-sub { margin: 0 0 var(--space-3); line-height: 1.7; }
+.as-shares { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.as-share { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px var(--space-3); width: 100%; margin: 0; padding: 6px 8px; border: 0; border-radius: var(--radius-control); background: none; color: inherit; font: inherit; font-size: 14px; line-height: 1.6; text-align: start; }
+button.as-share { cursor: pointer; }
+button.as-share:hover { background: var(--fill-soft); }
+.as-share__label { overflow-wrap: anywhere; }
+.as-share__value { font-weight: 600; white-space: nowrap; }
+.as-share__value .b2b-muted { font-weight: 400; }
+.as-share__track { grid-column: 1 / -1; height: 8px; border-radius: 0 4px 4px 0; background: var(--fill-soft); }
+[dir="rtl"] .as-share__track { border-radius: 4px 0 0 4px; }
+.as-share__track > span { display: block; height: 100%; border-radius: inherit; background: var(--series-1); }
+.as-share__note { grid-column: 1 / -1; color: var(--text-muted); font-size: 12.5px; }
+.as-worst { color: var(--text); font-weight: 600; }
+/* One hue in three steps: the darkest is what needs work. Counts are printed beside it. */
+[data-band="weak"] { background: var(--series-1); }
+[data-band="medium"] { background: color-mix(in srgb, var(--series-1) 55%, var(--surface)); }
+[data-band="strong"] { background: color-mix(in srgb, var(--series-1) 24%, var(--surface)); }
+.as-bands { margin-block-end: var(--space-3); }
+.as-axes__chart { width: 40%; min-width: 160px; }
+.as-segments { display: flex; gap: 2px; height: 14px; }
+.as-segments > span { flex-basis: 0; border-radius: 3px; }
+.as-title-cell, .as-person { display: grid; gap: 2px; justify-items: start; text-align: start; }
+.as-person { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.as-person:hover strong { text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 2px; text-underline-offset: 4px; }
+.as-open { display: inline-flex; align-items: center; gap: var(--space-2); }
+.as-result { display: grid; gap: var(--space-3); }
+.as-result p { margin: 0; }
+.as-result__score strong { font-size: 40px; line-height: 1.1; }
+
+@media (max-width: 720px) {
+  .as-person { min-width: 11rem; }
+}
+.as-tabs { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+.as-todo { margin: 0; padding: 10px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-alt); font-size: 14px; }
+.as-issue { color: var(--text); font-weight: 500; }
+.as-add { justify-self: start; }
+.as-slug { display: flex; align-items: center; gap: 6px; }
+.as-slug .ma-input { flex: 1; min-width: 0; }
+.as-tie { display: grid; gap: var(--space-2) var(--space-3); grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); }
+.as-nested { margin: 6px 0 10px; padding-inline-start: var(--space-4); border-inline-start: 2px solid var(--line); }
+.as-missing { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.nf-list__row > .es-input--num { flex: 0 0 72px; }
+.nf-step__body > *, .nf-q__body > * { min-width: 0; }
+.as-editor, .as-editor .nf-steps, .as-editor .nf-qs, .as-editor .nf-step__body, .as-editor .nf-q__body { grid-template-columns: minmax(0, 1fr); }
+.as-editor .nf-q__label { overflow: visible; white-space: normal; }
+.as-editor .nf-tools { gap: 0; }
+.as-editor .nf-tools .ma-btn--icon { width: 32px; height: 36px; min-height: 0; padding: 0; }
+@media (max-width: 720px) {
+  .as-editor .nf-q__head, .as-editor .nf-list__row { flex-wrap: wrap; }
+  .as-editor .nf-q__toggle, .as-editor .nf-list__row > .ma-input:not(.es-input--num) { flex: 1 1 100%; }
+  .as-editor .nf-tools { margin-inline-start: auto; }
+  .as-editor .nf-tools .ma-btn--icon { width: 44px; height: 44px; }
+}

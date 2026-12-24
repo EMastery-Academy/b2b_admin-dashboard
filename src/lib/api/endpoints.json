@@ -794,6 +794,56 @@
       "method": "POST",
       "path": "admin/crm/whatsapp/messages/check",
       "only": "b2b"
+    },
+    {
+      "method": "GET",
+      "path": "admin/crm/assessments",
+      "only": "b2b"
+    },
+    {
+      "method": "GET",
+      "path": "admin/crm/assessments/{assessment_id}",
+      "only": "b2b"
+    },
+    {
+      "method": "PUT",
+      "path": "admin/crm/assessments/{assessment_id}",
+      "only": "b2b"
+    },
+    {
+      "method": "POST",
+      "path": "admin/crm/assessments",
+      "only": "b2b"
+    },
+    {
+      "method": "POST",
+      "path": "admin/crm/assessments/{assessment_id}/publish",
+      "only": "b2b"
+    },
+    {
+      "method": "POST",
+      "path": "admin/crm/assessments/{assessment_id}/status",
+      "only": "b2b"
+    },
+    {
+      "method": "GET",
+      "path": "admin/crm/assessments/{assessment_id}/analytics",
+      "only": "b2b"
+    },
+    {
+      "method": "GET",
+      "path": "admin/crm/assessments/{assessment_id}/responses",
+      "only": "b2b"
+    },
+    {
+      "method": "GET",
+      "path": "admin/crm/assessments/{assessment_id}/responses/{response_id}",
+      "only": "b2b"
+    },
+    {
+      "method": "GET",
+      "path": "admin/crm/assessments/{assessment_id}/export",
+      "only": "b2b"
     }
   ]
 }

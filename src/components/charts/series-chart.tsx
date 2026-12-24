@@ -26,12 +26,15 @@ export function SeriesChart({
   series,
   kind = "area",
   height = 260,
+  stacked = true,
   labelOf = (key) => key,
 }: {
   days: string[];
   series: SeriesInput[];
   kind?: "area" | "bar";
   height?: number;
+  /** false = bars side by side, for series that overlap (finished is part of started). */
+  stacked?: boolean;
   labelOf?: (key: string) => string;
 }) {
   const { data, config, keys } = useMemo(() => {
@@ -71,14 +74,14 @@ export function SeriesChart({
           ))}
         </AreaChart>
       ) : (
-        <BarChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: 0 }} barCategoryGap={2}>
+        <BarChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: 0 }} barCategoryGap={stacked ? 2 : "20%"} barGap={2}>
           {axis.grid}
           {axis.x}
           {axis.y}
           {axis.tip}
           {keys.map((k, index) => (
-            <Bar key={k.id} dataKey={k.id} stackId="1" fill={`var(--color-${k.id})`} stroke="var(--surface)" strokeWidth={1}
-              radius={index === keys.length - 1 ? [4, 4, 0, 0] : 0} />
+            <Bar key={k.id} dataKey={k.id} stackId={stacked ? "1" : undefined} fill={`var(--color-${k.id})`} stroke="var(--surface)" strokeWidth={1}
+              radius={!stacked || index === keys.length - 1 ? [4, 4, 0, 0] : 0} />
           ))}
         </BarChart>
       )}
