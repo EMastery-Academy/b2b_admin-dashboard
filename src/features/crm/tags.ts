@@ -24,6 +24,8 @@ export const TAG_GROUPS: Record<string, L> = {
   evt: { ar: "حدث", en: "Event" },
   beh: { ar: "سلوك في الصفحة", en: "Page behaviour" },
   form: { ar: "النموذج", en: "Form" },
+  assessment: { ar: "التقييم", en: "Assessment" },
+  "assessment-level": { ar: "مستوى التقييم", en: "Assessment level" },
   invite: { ar: "دعوة", en: "Invite" },
   flag: { ar: "تنبيه", en: "Flag" },
   route: { ar: "الحرارة", en: "Heat" },
