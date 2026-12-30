@@ -131,6 +131,11 @@
     },
     {
       "method": "GET",
+      "path": "admin/crm/activecampaign/contacts",
+      "only": "b2b"
+    },
+    {
+      "method": "GET",
       "path": "admin/crm/forms"
     },
     {

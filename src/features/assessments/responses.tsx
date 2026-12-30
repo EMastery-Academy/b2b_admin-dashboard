@@ -7,8 +7,10 @@ import { Modal } from "@/components/ui/modal";
 import { SearchBox } from "@/components/ui/paged-list";
 import { Pagination } from "@/components/ui/primitives";
 import { SelectField } from "@/components/ui/select";
-import { StatusBadge } from "@/features/crm/ui";
+import { StatusBadge, TagChips } from "@/features/crm/ui";
 import { assessmentKeys, assessments, type AssessmentFilters, type AssessmentPerson } from "@/lib/api/assessments";
+import { ApiError } from "@/lib/api/client";
+import { crm, crmKeys } from "@/lib/api/crm";
 import { formatDateTime, formatNumber } from "@/lib/format";
 import { useT } from "@/lib/i18n";
 import { sourceName } from "./filters";
@@ -170,6 +172,7 @@ function PersonModal({ id, responseId, onClose }: { id: string; responseId: stri
                     [t("بريد النتيجة للعميل", "Result email"), <StatusBadge key="email" status={r.email_status} />],
                     [t("إشعار الفريق", "Team email"), <StatusBadge key="team" status={r.team_status} />],
                     [t("رقم العميل في Bitrix", "Bitrix lead"), <span key="lead" className="ma-num">{r.bitrix_lead_id ?? "—"}</span>],
+                    [t("وسوم ActiveCampaign", "ActiveCampaign tags"), r.email ? <ContactTags key="ac" email={r.email} /> : "—"],
                     [t("صفحة النتيجة", "Result page"), r.result_url ? <a key="url" href={r.result_url} target="_blank" rel="noreferrer">{t("افتحها كما يراها العميل", "Open as the customer sees it")}</a> : "—"],
                   ] as [React.ReactNode, React.ReactNode][])
                 : []),
@@ -192,4 +195,14 @@ function PersonModal({ id, responseId, onClose }: { id: string; responseId: stri
       ) : null}
     </Modal>
   );
+}
+
+/** The contact's tags as ActiveCampaign has them now. */
+function ContactTags({ email }: { email: string }) {
+  const t = useT();
+  const query = useQuery({ queryKey: crmKeys.acContact(email), queryFn: () => crm.acContact(email), retry: false });
+  if (query.isLoading) return <span className="b2b-muted">{t("جارٍ التحميل…", "Loading…")}</span>;
+  if (query.data) return <TagChips tags={query.data.tags} />;
+  const missing = query.error instanceof ApiError && query.error.status === 404;
+  return <span className="b2b-muted">{missing ? t("ليس في ActiveCampaign بعد", "Not in ActiveCampaign yet") : t("تعذّر جلب الوسوم", "Couldn't load the tags")}</span>;
 }

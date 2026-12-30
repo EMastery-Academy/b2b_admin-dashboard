@@ -540,6 +540,7 @@ export const crm = {
   providerStatus: (kind: "prod" | "b2b") => apiGet<Json>(kind === "b2b" ? `${C}/provider/status` : `${C}/bitrix/status`),
   acStatus: () => apiGet<Json>(`${C}/activecampaign/status`),
   acSetup: () => apiPost<Json>(`${C}/activecampaign/setup`),
+  acContact: (email: string) => apiGet<{ contact: { id: string }; tags: string[] }>(`${C}/activecampaign/contacts`, { query: { email } }),
 
   forms: () => apiGet<Json[] | Json>(`${C}/forms`),
   formSubmissions: (query: Record<string, string | number | undefined>) => apiGet<Page<FormSubmission>>(`${C}/forms/submissions`, { query }),
@@ -608,6 +609,7 @@ export const crmKeys = {
   emailStatus: ["crm", "email-status"] as const,
   provider: ["crm", "provider"] as const,
   ac: ["crm", "ac"] as const,
+  acContact: (email: string) => ["crm", "ac", "contact", email] as const,
   forms: ["crm", "forms"] as const,
   formSubmissions: ["crm", "form-submissions"] as const,
   pages: ["crm", "pages"] as const,
